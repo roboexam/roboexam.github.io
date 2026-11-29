@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LeaderboardView } from './components/leaderboard-view';
 import { HeroStage } from './components/hero-stage';
 import { HomeDemos } from './components/home-demos';
+import { PageWall } from './components/page-wall';
 import { SpotlightLayer, useNavGlider } from './components/fx';
 import { OverviewBenchmark, OverviewExplore, OverviewFindings, OverviewHybrid, OverviewQuestion } from './components/overview-story';
 import { ScenarioBrowser } from './components/scenario-browser';
@@ -60,6 +61,7 @@ export default function DashboardClient({ initialPage = 'Overview', initialTrack
       {!STATIC_SITE && <a className="navAction" href="/review"><span aria-hidden="true"><ArrowUpRight size={16}/></span>Review</a>}
     </header>
     <main id="main-content" className="researchMain">
+      {page !== 'Overview' && <PageWall page={page}/>}
       {page === 'Overview' && <>
         <HeroStage onLeaderboards={nextTrack => navigate('Leaderboards', nextTrack)} onDatasets={() => navigate('Datasets')}/>
         {/* the demo video's order: why RoboExam → benchmark → hybrid agent → findings → real robots → explore */}

@@ -3,7 +3,9 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { AXES, axisLowerIsBetter, axisRows, columnRanks, metricTable, type AxisRow, type MetricColumn, type MetricRow } from "../data/main-board";
+import { columnHeat, heatScale } from "../data/heat";
 import type { TrackId } from "../data/metric-plan";
+import { HeatLegend, heatStyle } from "./heat-legend";
 import { MethodLogo } from "./podium";
 
 type View = "axis" | "metric";
@@ -22,13 +24,16 @@ const AXIS_NOTE: Record<TrackId, string> = {
 
 export function TrackSubtables({ trackId }: { trackId: TrackId }) {
   const [view, setView] = useState<View>("axis");
-  return <section className="subtables" aria-label={`${trackId} sub-tables`}>
+  // whether the visible table has error columns, which are shaded on a log scale (data/heat.ts)
+  const logShaded = view === "axis" ? axisLowerIsBetter(trackId) : metricTable(trackId).columns.some((column) => !column.pending && column.direction === "↓");
+  return <section className={`subtables track-${trackId}`} aria-label={`${trackId} sub-tables`}>
     <div className="subtableBar">
       <div className="viewSwitch" role="group" aria-label="Sub-table view">
         <button type="button" aria-pressed={view === "axis"} onClick={() => setView("axis")}>By evaluation axis</button>
         <button type="button" aria-pressed={view === "metric"} onClick={() => setView("metric")}>By metric</button>
       </div>
       <p>{view === "axis" ? "One column per evaluation condition." : "Each column pools all tasks and conditions."}</p>
+      <HeatLegend log={logShaded}/>
     </div>
     {view === "axis" ? <AxisTable key={trackId} trackId={trackId}/> : <MetricBreakdown key={trackId} trackId={trackId}/>}
   </section>;
@@ -43,6 +48,7 @@ function AxisTable({ trackId }: { trackId: TrackId }) {
     { id: "ood", label: "OOD avg", title: "Mean of V-, S- and B-OOD", read: (row) => row.oodMean, higher },
   ];
   const ranks = Object.fromEntries(columns.map((column) => [column.id, columnRanks(rows, column.read, column.higher)]));
+  const heat = Object.fromEntries(columns.map((column) => [column.id, columnHeat(rows, column.read, column.higher, heatScale(column.higher))]));
   const sorted = [...rows].sort((a, b) => (a.ranked === b.ranked ? (higher ? 1 : -1) * ((b.overall ?? -1) - (a.overall ?? -1)) : a.ranked ? -1 : 1));
   // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable
   return <div className="subtableWrap" role="region" tabIndex={0} aria-label={`${trackId} results by evaluation axis`}>
@@ -59,7 +65,9 @@ function AxisTable({ trackId }: { trackId: TrackId }) {
           const axis = AXES.find((item) => item.id === column.id);
           const cell = axis ? row.axes[axis.id] : null;
           const placed = (column.read(row) ?? 0) > 0;
-          return <td key={column.id} className={`${placed && rank === 1 ? "best" : placed && rank === 2 ? "second" : ""} ${column.id === "overall" ? "overallCell" : ""}`}>
+          const shade = heat[column.id].get(row.id);
+          return <td key={column.id} style={heatStyle(shade)}
+            className={`${placed && rank === 1 ? "best" : placed && rank === 2 ? "second" : ""} ${column.id === "overall" ? "overallCell" : ""} ${shade === undefined ? "" : "heatCell"}`}>
             <b title={cell && cell.n > 0 ? `${cell.secondary != null ? `${AXIS_SECONDARY[trackId]} ${fmt(cell.secondary, trackId === "T2" ? 4 : 1)} · ` : ""}${cell.n} cases` : undefined}>{fmt(column.read(row))}</b>
           </td>;
         })}
@@ -81,6 +89,7 @@ function MetricBreakdown({ trackId }: { trackId: TrackId }) {
     return list;
   }, []);
   const ranks = Object.fromEntries(table.columns.map((column) => [column.id, rankMetric(table.rows, column)]));
+  const heat = Object.fromEntries(table.columns.map((column) => [column.id, heatMetric(table.rows, column)]));
   const sortColumn = table.columns.find((column) => column.id === sort);
   const sorted = [...table.rows].sort((a, b) => {
     if (a.ranked !== b.ranked) return a.ranked ? -1 : 1;
@@ -105,9 +114,10 @@ function MetricBreakdown({ trackId }: { trackId: TrackId }) {
         <th scope="row" title={row.note ?? undefined}><span className="subModel"><MethodLogo label={row.label} size={26}/><strong>{row.label}</strong></span></th>
         {table.columns.map((column) => {
           const rank = ranks[column.id].get(row.id);
+          const shade = heat[column.id].get(row.id);
           return <Fragment key={column.id}>{column.pending
             ? <td className="pendingCell"><span>{column.pending}</span></td>
-            : <td className={`${(row.values[column.id] ?? 0) !== 0 && rank === 1 ? "best" : (row.values[column.id] ?? 0) !== 0 && rank === 2 ? "second" : ""} ${sort === column.id ? "sorted" : ""}`}>
+            : <td style={heatStyle(shade)} className={`${(row.values[column.id] ?? 0) !== 0 && rank === 1 ? "best" : (row.values[column.id] ?? 0) !== 0 && rank === 2 ? "second" : ""} ${sort === column.id ? "sorted" : ""} ${shade === undefined ? "" : "heatCell"}`}>
               <b>{fmt(row.values[column.id], column.digits)}</b>
             </td>}</Fragment>;
         })}
@@ -117,12 +127,20 @@ function MetricBreakdown({ trackId }: { trackId: TrackId }) {
   </div>;
 }
 
+/** A metric column's value as "higher is better" input: "→0" columns compare by distance from zero. */
+const metricReader = (column: MetricColumn) => (row: MetricRow) => {
+  const value = row.values[column.id];
+  if (value == null) return null;
+  return column.direction === "→0" ? -Math.abs(value) : value;
+};
+
 function rankMetric(rows: MetricRow[], column: MetricColumn) {
   if (column.pending) return new Map<string, number>();
-  const read = (row: MetricRow) => {
-    const value = row.values[column.id];
-    if (value == null) return null;
-    return column.direction === "→0" ? -Math.abs(value) : value;
-  };
-  return columnRanks(rows, read, column.direction !== "↓");
+  return columnRanks(rows, metricReader(column), column.direction !== "↓");
+}
+
+function heatMetric(rows: MetricRow[], column: MetricColumn) {
+  if (column.pending) return new Map<string, number>();
+  const higher = column.direction !== "↓";
+  return columnHeat(rows, metricReader(column), higher, heatScale(higher));
 }

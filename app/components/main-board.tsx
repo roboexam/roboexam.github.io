@@ -3,8 +3,10 @@
 import { ChevronDown } from "lucide-react";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { BOARD_SCENES, BOARD_TAGS, buildMainBoard, columnRanks, type BoardRow, type BoardTrack } from "../data/main-board";
+import { columnHeat, heatScale } from "../data/heat";
 import { paperResults } from "../data/paper-results";
 import { tracks, type TrackId } from "../data/metric-plan";
+import { HeatLegend, heatStyle } from "./heat-legend";
 import { CapabilityIcon, Medal, MethodLogo, TrackIcon } from "./podium";
 
 // Manuscript Table 1 as one leaderboard per track. Every value comes from the manuscript bundle
@@ -76,6 +78,10 @@ export function MainBoard({ trackId, onTrack }: { trackId: TrackId; onTrack: (tr
     return meta.lowerIsBetter ? left - right : right - left;
   });
   const best = Object.fromEntries(columns.map((column) => [column.id, columnRanks(rows, (row) => column.read(row, measure), !meta.lowerIsBetter)]));
+  // darker = better within each column; the faded hybrid rows are placed on the ranked models' scale.
+  // The one lower-is-better measure (T2 EE error, mm) is shaded on a log scale (data/heat.ts).
+  const scale = heatScale(!meta.lowerIsBetter);
+  const heat = Object.fromEntries(columns.map((column) => [column.id, columnHeat(rows, (row) => column.read(row, measure), !meta.lowerIsBetter, scale)]));
 
   function chooseTrack(next: TrackId) {
     onTrack(next); setSortId("overall"); setExpanded(null);
@@ -101,6 +107,7 @@ export function MainBoard({ trackId, onTrack }: { trackId: TrackId; onTrack: (tr
           <button type="button" aria-pressed={showAgents} onClick={() => setShowAgents(true)}>Show</button>
           <button type="button" aria-pressed={!showAgents} onClick={() => setShowAgents(false)}>Hide</button>
         </div></div>}
+        <HeatLegend log={scale === "log"}/>
       </div>
 
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region must be keyboard-focusable */}
@@ -136,7 +143,9 @@ export function MainBoard({ trackId, onTrack }: { trackId: TrackId; onTrack: (tr
                 {columns.map((column) => {
                   const value = column.read(row, measure);
                   const top = row.ranked && value !== null && value > 0 && best[column.id].get(row.id) === 1;
-                  return <td key={column.id} className={`lbMetric ${column.id === sortColumn.id ? "isSorted" : ""} ${top ? "isBest" : ""}`}>
+                  const shade = heat[column.id].get(row.id);
+                  return <td key={column.id} style={heatStyle(shade)}
+                    className={`lbMetric ${shade === undefined ? "" : "heatCell"} ${column.id === sortColumn.id ? "isSorted" : ""} ${top ? "isBest" : ""}`}>
                     <span className="lbValue">{fmt(value)}{value !== null && meta.unit === "%" && <i>%</i>}</span>
                   </td>;
                 })}

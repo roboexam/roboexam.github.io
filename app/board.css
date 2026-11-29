@@ -204,3 +204,66 @@
 /* leaderboard fixes */
 .lbRank .medalPlain { display: inline-block; min-width: 22px; text-align: center; }
 .lbModelCell strong { font-variant-numeric: normal; font-feature-settings: normal; }
+
+/* --------------------------------------------------------------- heat shading: darker = better, per column (data/heat.ts) */
+/* --heat (0–1) is set inline on the cell; the ramp is the track colour mixed into white. The fill is an inset
+   tile (at most 132 px wide) so row hover, the sorted column and the open row keep their own cell background around it.
+   The strongest step keeps --re-ink numbers above 6:1 contrast on every track colour. */
+.lbCard, .subtables { --heat-floor: .07; --heat-span: .53; }
+.track-T4 { --heat-span: .7; }
+.heatCell { position: relative; isolation: isolate; }
+.heatCell::before { content: ""; position: absolute; inset: 6px max(5px, calc(50% - 66px)); z-index: -1; border-radius: 10px; background: color-mix(in oklab, var(--track, var(--re-indigo)) calc((var(--heat-floor) + var(--heat, 0) * var(--heat-span)) * 100%), #fff); }
+.lbRow.isGhost .heatCell::before, .subTable tr.unranked .heatCell::before { opacity: .45; }
+/* numbers wear ink, not the track colour, so they stay legible on the darkest tiles */
+.lbMetric.isBest .lbValue { color: var(--re-ink); font-weight: 750; }
+.lbValue i { color: inherit; opacity: .55; }
+.lbMetric.isSorted { background: color-mix(in srgb, var(--track) 5%, #fff) !important; }
+.subTable td.best b, .subTable td.best b::after { color: var(--re-ink); }
+.subTable td.best b::after { opacity: .7; }
+.subTable td.second b { text-decoration-color: color-mix(in srgb, var(--re-ink) 45%, transparent); }
+/* the model cell lays out its logo and name in a row (an older `th > span` rule stacked them); names use
+   proportional figures like the main board, and a best-value dot stays on the value's line */
+.subTable tbody th > .subModel { display: flex; margin-top: 0; }
+.subModel strong { font-variant-numeric: normal; font-feature-settings: normal; }
+.subTable td b { white-space: nowrap; }
+/* in the by-metric table the second header row starts with a metric, not the (row-spanning) model column */
+.metricTable thead tr:nth-child(2) th:first-child { left: auto; z-index: 2; min-width: 96px; padding-left: 12px; text-align: center; }
+
+.heatLegend { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; color: var(--re-slate); font-size: calc(14.5px * var(--type-scale, 1)); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.heatLegendRamp { display: inline-flex; align-items: center; gap: 7px; color: var(--re-copy); font-weight: 550; letter-spacing: 0; text-transform: none; }
+.heatLegendRamp i { width: 72px; height: 10px; border-radius: 999px; background: linear-gradient(90deg, color-mix(in oklab, var(--track, var(--re-indigo)) calc(var(--heat-floor, .07) * 100%), #fff), color-mix(in oklab, var(--track, var(--re-indigo)) calc((var(--heat-floor, .07) + var(--heat-span, .53)) * 100%), #fff)); box-shadow: inset 0 0 0 1px #1d1c2b14; }
+.lbToolbar { align-items: center; }
+.subtableBar { justify-content: flex-start; column-gap: 28px; }
+.subtableBar > p { margin-left: auto; }
+.subtableBar .heatLegend { margin-left: 0; }
+@media (max-width: 560px) { .heatLegend > span:first-child { display: none; } }
+
+/* --------------------------------------------------------------- page wall: faded case frames behind the Leaderboards and Datasets headings */
+/* components/page-wall.tsx. Absolutely placed at the top of <main> (no layout shift) and painted under the page
+   content. Two masks: a diagonal one keeps the heading and its lead paragraph clear, a vertical one fades the wall
+   out before the first section below. A point's place on the 20° gradient is x·sin20° + (height − y)·cos20°, which
+   does not depend on the page width, so the px stop --wall-clear keeps the lead's top-right corner (≤ 900 px across,
+   ≥ 130 px down: 860 px max-width plus padding) under ~8% of the wall at every width; the reveal opens towards the
+   top right, the way the wall leans. */
+.pageWall { --wall-clear: 500px; position: absolute; left: 0; right: 0; z-index: -1; height: 370px; overflow: hidden; pointer-events: none; user-select: none;
+  -webkit-mask-image: linear-gradient(20deg, transparent var(--wall-clear), #000 calc(var(--wall-clear) + 190px)), linear-gradient(180deg, #000 38%, transparent 94%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(20deg, transparent var(--wall-clear), #000 calc(var(--wall-clear) + 190px)), linear-gradient(180deg, #000 38%, transparent 94%);
+  mask-composite: intersect; }
+/* Datasets: the source switch follows the heading closely, so the wall is gone before it; the shorter lead
+   (≤ 700 px across) leaves room to open the wall further left */
+.pageWall[data-page=Datasets] { --wall-clear: 400px; height: 250px; }
+.pageWallPlane { position: absolute; top: 50%; right: -150px; display: flex; gap: 16px; height: 800px; opacity: .62; transform: translateY(-50%) rotate(-9deg); transform-origin: 100% 50%; }
+.pageWallLane { position: relative; flex: none; width: 216px; }
+/* two copies of the lane's tiles; the bottom padding makes each half exactly one loop long */
+.pageWallStrip { display: grid; gap: 16px; padding-bottom: 16px; will-change: transform; animation: pageWallUp 130s linear infinite; animation-delay: var(--lane-delay, 0s); }
+.pageWallLane.isDown .pageWallStrip { animation-name: pageWallDown; }
+.pageWall[data-paused=true] .pageWallStrip { animation-play-state: paused; }
+.pageWallTile { display: block; overflow: hidden; aspect-ratio: 400 / 208; border-radius: 14px; background: #ebeaf2; box-shadow: 0 12px 26px -18px #1d1c2b66, 0 0 0 1px #1d1c2b0d; }
+.pageWallTile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@keyframes pageWallUp { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -50%, 0); } }
+@keyframes pageWallDown { from { transform: translate3d(0, -50%, 0); } to { transform: translate3d(0, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .pageWallStrip { animation: none; } }
+@media (max-width: 1199px) { .pageWallPlane { opacity: .5; } }
+/* phones: the heading spans the whole width, so there is no free side for the wall (lazy images stay unloaded) */
+@media (max-width: 760px) { .pageWall { display: none; } }
