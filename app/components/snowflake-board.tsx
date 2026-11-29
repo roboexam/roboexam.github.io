@@ -139,7 +139,7 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
         <p className="eyebrow">The RoboExam snowflake</p>
         <h2 id="snow-title"><RevealWords text="Six capabilities. Four tracks. One crystal."/></h2>
       </div>
-      <p>Each arm is a capability and each prong a track. The higher a method climbs, the higher its score, from 0 to 100 at the summit.</p>
+      <p>Each arm is a capability and each prong a track. The higher a method climbs, the higher its score, from 0 to 100 at the summit. Point at a method to trace it.</p>
     </div>
 
     <div className="snowStage">
@@ -168,7 +168,8 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
               </button>
             </> : <>
               <svg className={`snowLeaders ${activeKey ? "hasActive" : ""}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-                {layout.callouts.map((item) => <g key={item.key} className={item.key === activeKey ? "active" : ""} style={track(item.prong.track)}>
+                {/* only each track's leader is joined by default; any other method is traced while it is pointed at */}
+                {layout.callouts.map((item) => <g key={item.key} className={item.key === activeKey ? "active" : item.climber.rank === 1 ? "lead" : ""} style={track(item.prong.track)}>
                   <path d={item.path}/>
                   <circle cx={round(item.start.x)} cy={round(item.start.y)} r={2.2}/>
                 </g>)}
@@ -401,13 +402,12 @@ function layoutCallouts(inputs: CalloutInput[], taken: Box[], { ux, uy, compact,
       const y = ys[i];
       taken.push(boxAt(y, width(item)));
       const end = { x: column + (left ? 5 : -5) * ux, y };
-      // an S-curve: it leaves the medallion's rim level, toward the label, and arrives level at the label,
-      // so leaders read as one tidy bundle instead of crossing diagonals
-      const start = { x: item.bead.x + (left ? -1 : 1) * item.rim, y: item.bead.y };
-      const reach = Math.max(Math.abs(end.x - start.x) * 0.5, 24 * ux);
-      const c1 = { x: start.x + (left ? -1 : 1) * reach, y: start.y };
-      const c2 = { x: end.x + (left ? 1 : -1) * reach, y: end.y };
-      const path = `M${round(start.x)},${round(start.y)} C${round(c1.x)},${round(c1.y)} ${round(c2.x)},${round(c2.y)} ${round(end.x)},${round(end.y)}`;
+      // one straight leader from the medallion's rim to its label
+      const dx = end.x - item.bead.x;
+      const dy = end.y - item.bead.y;
+      const k = item.rim / (Math.hypot(dx, dy) || 1);
+      const start = { x: item.bead.x + dx * k, y: item.bead.y + dy * k };
+      const path = `M${round(start.x)},${round(start.y)} L${round(end.x)},${round(end.y)}`;
       return { key: spotKey(item.prong, item.climber), prong: item.prong, climber: item.climber, start, end, path, anchor: { x: column, y }, left };
     }));
   });

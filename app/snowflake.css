@@ -38,10 +38,13 @@
 .isMoving .snowLabels > :not(.snowTooltip) { opacity: 0; transition: none; }
 .snowLabels > * { position: absolute; }
 .snowLabels > svg.snowLeaders { inset: 0; width: 100%; height: 100%; }
-.snowLeaders path { fill: none; stroke: var(--track); stroke-width: 1.1; stroke-opacity: .36; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke-opacity .2s, stroke-width .2s; }
-.snowLeaders circle { fill: var(--track); fill-opacity: .7; transition: fill-opacity .2s; }
-.snowLeaders.hasActive g path { stroke-opacity: .1; }
-.snowLeaders.hasActive g circle { fill-opacity: .15; }
+/* Leaders: by default only each track's leader is joined (four lines); pointing at any method traces its own */
+.snowLeaders path { fill: none; stroke: var(--track); stroke-width: 1.6; stroke-opacity: 0; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke-opacity .2s; }
+.snowLeaders circle { fill: var(--track); fill-opacity: 0; transition: fill-opacity .2s; }
+.snowLeaders g.lead path { stroke-opacity: .55; }
+.snowLeaders g.lead circle { fill-opacity: .8; }
+.snowLeaders.hasActive g.lead:not(.active) path { stroke-opacity: .12; }
+.snowLeaders.hasActive g.lead:not(.active) circle { fill-opacity: .15; }
 .snowLeaders g.active path { stroke-opacity: 1; stroke-width: 2.4; }
 .snowLeaders g.active circle { fill-opacity: 1; }
 .snowProngLabel { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 5px 12px 5px 5px; color: var(--snow-ink); font-size: calc(16px * var(--type-scale, 1)); font-weight: 650; letter-spacing: -.005em; white-space: nowrap; border-radius: 11px; background: #ffffffe6; border: 1px solid color-mix(in srgb, var(--track) 40%, transparent); }
