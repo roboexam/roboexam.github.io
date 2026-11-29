@@ -10,12 +10,14 @@ results. There is no standalone public leaderboards route.
 
 The GitHub Pages root remains the workshop-facing site from the local `main`
 checkout. The latest public dashboard is the immutable commit
-`caf7779b8f413b73f609d943cd27a8c2b73c5a3c` on the `archive/public-paper-sync`
+`02136ef002215e036f13c28da1e17082fae45be5` on the `archive/public-paper-sync`
 branch: the `087d029` dashboard (kept on the `archive/public-latest-087d029`
 backup branch) with its results synced to the submitted RoboExam manuscript by
 `scripts/export-paper-results.py`, with an Overview that follows the paper's
-story, a RoboDojo-style leaderboard and English-only copy in the manuscript's
-wording. Pages builds that commit under a no-index
+story and its demo video (Figures 2 and 4 read module by module, four findings),
+a RoboDojo-style leaderboard with heat-shaded tables and a snowflake that sets
+each track's baselines in its own quadrant with T4 real-robot results, a task
+design panel in Datasets, and English-only copy in the manuscript's wording. Pages builds that commit under a no-index
 path, which keeps its original name, so it can be reviewed without changing
 the root page:
 
