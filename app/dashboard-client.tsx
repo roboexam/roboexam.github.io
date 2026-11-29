@@ -73,7 +73,7 @@ export default function DashboardClient({ initialPage = 'Overview', initialTrack
         </div>
       </>}
       {page === 'Leaderboards' && <LeaderboardView key={track} initialTrack={track} onMetric={setDetail}/>}
-      {page === 'Datasets' && <div className="content datasetView"><div className="pageHeading datasetPageHeading"><p className="eyebrow">DATA LIBRARY</p><h1>Datasets</h1><p>Browse simulation, real-robot, and egocentric records in one workspace.</p></div><ScenarioBrowser/></div>}
+      {page === 'Datasets' && <div className="content datasetView"><div className="pageHeading datasetPageHeading"><p className="eyebrow">DATA LIBRARY</p><h1>Datasets</h1><p>Browse simulation and real-robot records in one workspace.</p></div><ScenarioBrowser/></div>}
     </main>
     <footer className="researchFooter"><div><img src="/brand/roboexam-mark-64.png" alt="" width={32} height={32}/><strong>RoboExam</strong>{!STATIC_SITE && <span>Planned CVPR 2027 Workshop</span>}</div></footer>
     {detail && <MetricDetail key={`${detail.trackId}:${detail.mode}:${detail.metricId}:${detail.modelId}:${detail.taskId ?? ''}:${readResult(detail).version ?? 'pending'}`} selection={detail} onClose={() => setDetail(null)}/>}

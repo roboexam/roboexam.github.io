@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, RefreshCw, Search } from "lucide-react";
+import { BookOpen, Camera, ChevronLeft, ChevronRight, Maximize2, Minimize2, Pause, Play, RefreshCw, Search, VideoOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type {
   RealDatasetCatalog,
@@ -16,6 +16,8 @@ import { ActionTracePanel } from "./action-trace-panel";
 import { BOARD_SCENES, BOARD_TAGS } from "../data/main-board";
 import type { ScenarioTag } from "../data/scenario-plan";
 import { CapabilityIcon } from "./podium";
+import { TaskDesignDrawer } from "./task-design-drawer";
+import { noteHeading, taskDesignFor, type ConditionId } from "../data/task-design";
 import { dataUrl, mediaUrl, say, STATIC_SITE } from "../static-site";
 
 type DatasetEntries = { dataset: RealDatasetSummary; version: string; episodes: RealEpisodeEntry[] };
@@ -214,9 +216,34 @@ function splitDefinition(id: SimulationSplitId) {
   return simulationSplits.find(split => split.id === id)!;
 }
 
+/**
+ * A simulation group the public snapshot carries no episode for: say so, say what the group is, and
+ * point to the task design and to a group that can be watched, instead of an empty player.
+ */
+function NoPublicSample({ task, split, trainingOnline, onOpenDesign, onShowTraining }: {
+  task: SimulationTaskSummary; split: SimulationTaskSplit; trainingOnline: boolean;
+  onOpenDesign: (focus: ConditionId | null) => void; onShowTraining: () => void;
+}) {
+  const definition = splitDefinition(split.id);
+  const condition = split.id === "training" ? null : taskDesignFor(task.id)?.conditions.find(item => item.id === split.id) ?? null;
+  return <div className="simNoSample" role="status">
+    <span className="simNoSampleIcon" aria-hidden="true"><VideoOff size={22}/></span>
+    <div className="simNoSampleBody">
+      <h4>No public sample for {definition.label} yet</h4>
+      <p>{condition ? `This task has ${split.episodeCount} ${definition.label} evaluation cases; their videos are not on the public site yet.` : "The videos of this group are not on the public site yet."}</p>
+      {condition && <div className="simNoSampleCondition"><strong>What {condition.label} changes</strong><p>{condition.rule}</p>
+        {condition.specific.map(note => <p key={note.label}><b>{noteHeading(note)}.</b> {note.text}</p>)}</div>}
+      <div className="simNoSampleActions">
+        <button type="button" onClick={() => onOpenDesign(condition ? condition.id : null)} aria-haspopup="dialog"><BookOpen size={16}/>{condition ? `How ${condition.short} is built for this task` : "Read the task design"}</button>
+        {trainingOnline && split.id !== "training" && <button type="button" onClick={onShowTraining}><Play size={15}/>Watch the Training sample</button>}
+      </div>
+    </div>
+  </div>;
+}
+
 function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, autoPlay = false }: {
   dataset: RealDatasetSummary; revision: number; apiPrefix: string; mode: BrowserMode; autoPlay?: boolean;
-  simulation?: { task: SimulationTaskSummary; split: SimulationTaskSplit };
+  simulation?: { task: SimulationTaskSummary; split: SimulationTaskSplit; trainingOnline: boolean; onOpenDesign: (focus: ConditionId | null) => void; onShowTraining: () => void };
 }) {
   const [data, setData] = useState<DatasetEntries | null>(null);
   const [selectedId, setSelectedId] = useState("");
@@ -240,14 +267,18 @@ function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, auto
   // the static site carries a few sample episodes per group, so its counts come from the catalog
   const visibleFrames = STATIC_SITE ? undefined : data?.episodes.reduce((sum, row) => sum + row.frames, 0);
   const visibleEpisodes = (STATIC_SITE ? undefined : data?.episodes.length) ?? simulation?.split.episodeCount ?? dataset.episodeCount;
-  return <section className="rawReviewPanel realDatasetPanel" aria-label={mode === "simulation" ? say("Simulation episodes", "Simulation 样本浏览") : say("Real and ego episodes", "Real & Ego 样本浏览")}>
+  // the public snapshot leaves some groups without a sample episode: no search, no empty player
+  const noPublicSample = STATIC_SITE && !!data && !data.episodes.length;
+  return <section className="rawReviewPanel realDatasetPanel" aria-label={mode === "simulation" ? say("Simulation episodes", "Simulation 样本浏览") : say("Real-robot episodes", "Real & Ego 样本浏览")}>
     <div className="rawReviewHeading"><h3>{simulation?.task.name ?? dataset.name}</h3><span>{split ? (STATIC_SITE ? split.label : `${split.label} · ${split.detail}`) : dataset.kind === "ego" ? "Ego" : "Real robot"}{STATIC_SITE ? "" : ` · ${dataset.format}`}</span></div>
-    {STATIC_SITE ? <div className="realDatasetFacts"><span>{visibleEpisodes.toLocaleString()} episodes</span>{data && <span>{data.episodes.length} online {data.episodes.length === 1 ? "sample" : "samples"}</span>}<span>{dataset.cameras.length} cameras · {dataset.fps} fps</span></div>
+    {STATIC_SITE ? <div className="realDatasetFacts"><span>{visibleEpisodes.toLocaleString()} episodes</span>{data && <span>{noPublicSample ? "No public sample yet" : `${data.episodes.length} online ${data.episodes.length === 1 ? "sample" : "samples"}`}</span>}<span>{dataset.cameras.length} cameras · {dataset.fps} fps</span></div>
     : <div className="realDatasetFacts"><span>{mode === "simulation" ? `Robot: ${dataset.robotType || "未记录"}` : `Robot / device: ${dataset.robotType || "未记录"}`}</span>{mode === "real" && <span>{dataset.taskCount.toLocaleString()} 个任务</span>}<span>{visibleEpisodes.toLocaleString()} 个 episode</span><span>{visibleFrames === undefined ? "正在统计帧数" : `${visibleFrames.toLocaleString()} 帧`}</span><span>{dataset.cameras.length} 路相机</span><span>{dataset.fps} FPS</span></div>}
     {!STATIC_SITE && <details className="rawReviewDetails realIdentity"><summary>目录来源与质量状态</summary><dl><dt>Dataset ID</dt><dd>{dataset.id}</dd><dt>Format / schema</dt><dd>{dataset.format} · {mode === "simulation" ? "roboexam.simulation-datasets.v1" : "roboexam.real-datasets.v1"}</dd><dt>可读性</dt><dd>{dataset.availability === "available" ? "Available" : "Unavailable"}</dd><dt>QC</dt><dd>未提供独立审核状态{dataset.warnings.length ? ` · ${dataset.warnings.length} 条目录提示` : ""}</dd></dl></details>}
     {!!dataset.warnings.length && <ul className="rawReviewWarnings">{dataset.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
-    <label className="realSearch"><Search size={17}/><span className="curatedSrOnly">{say("Search episodes", "搜索样本或任务指令")}</span><input type="search" placeholder={say("Search episodes or instructions…", "搜索样本或任务指令…")} value={query} onChange={event => setQuery(event.target.value)}/></label>
-    {!data ? <p className="reviewLoading">{say("Loading…", "正在读取数据集…")}</p> : !episode ? <p className="reviewLoading">{STATIC_SITE && !data.episodes.length ? "No sample episode from this group is online." : "没有匹配的样本。"}</p> : <>
+    {!noPublicSample && <label className="realSearch"><Search size={17}/><span className="curatedSrOnly">{say("Search episodes", "搜索样本或任务指令")}</span><input type="search" placeholder={say("Search episodes or instructions…", "搜索样本或任务指令…")} value={query} onChange={event => setQuery(event.target.value)}/></label>}
+    {!data ? <p className="reviewLoading">{say("Loading…", "正在读取数据集…")}</p> : noPublicSample && simulation
+      ? <NoPublicSample task={simulation.task} split={simulation.split} trainingOnline={simulation.trainingOnline} onOpenDesign={simulation.onOpenDesign} onShowTraining={simulation.onShowTraining}/>
+      : !episode ? <p className="reviewLoading">{noPublicSample ? "No sample episode from this dataset is online." : say("No matching episode.", "没有匹配的样本。")}</p> : <>
       <div className="reviewEpisodeControls"><label>{say("Episode", "选择样本")} <small>{index + 1} / {episodes.length}</small><select value={episode.id} onChange={event => setSelectedId(event.target.value)}>{episodes.map(row => <option key={row.id} value={row.id}>{row.name} · {row.instruction}</option>)}</select></label>
         <div><button type="button" disabled={index <= 0} aria-label={say("Previous episode", `上一条 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 样本`)} onClick={() => setSelectedId(episodes[index - 1].id)}><ChevronLeft size={18}/></button><button type="button" disabled={index >= episodes.length - 1} aria-label={say("Next episode", `下一条 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 样本`)} onClick={() => setSelectedId(episodes[index + 1].id)}><ChevronRight size={18}/></button></div>
       </div>
@@ -276,6 +307,9 @@ function DatasetBrowser({ embedded = false, mode }: {
   // links from the Overview: ?play=1 starts the first episode, ?dataset= picks a real dataset by name
   const [autoPlay, setAutoPlay] = useState(() => typeof window !== "undefined" && new URL(window.location.href).searchParams.get("play") === "1");
   const [datasetHint] = useState(() => typeof window === "undefined" ? "" : new URL(window.location.href).searchParams.get("dataset") ?? "");
+  const [design, setDesign] = useState<{ taskId: string; focus: ConditionId | null } | null>(null);
+  // the static site serves a sample of each group; which groups have one is read per task
+  const [online, setOnline] = useState<{ taskId: string; counts: Partial<Record<SimulationSplitId, number>> } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -296,7 +330,8 @@ function DatasetBrowser({ embedded = false, mode }: {
     void update(request > 0);
     return () => { controller.abort(); clearTimeout(timer); };
   }, [apiPrefix, mode, request]);
-  const allDatasets = catalog?.datasets ?? [];
+  // RoboExam has no egocentric data: the public site lists real-robot datasets only
+  const allDatasets = (catalog?.datasets ?? []).filter(row => !STATIC_SITE || row.kind !== "ego");
   const simulationTasks = catalog?.simulationTasks ?? [];
   const filteredTasks = simulationTasks.filter(task =>
     `${task.name} ${task.id}`.toLowerCase().includes(taskQuery.trim().toLowerCase()) && (!taskTag || taskTagsFor(task.id).includes(taskTag)));
@@ -308,6 +343,17 @@ function DatasetBrowser({ embedded = false, mode }: {
     ? allDatasets.find(row => row.id === activeSplit?.datasetId)
     : datasets.find(row => row.id === selectedId) ?? (datasetHint ? datasets.find(row => row.name.includes(datasetHint)) : undefined) ?? datasets[0];
   const episodeCount = allDatasets.reduce((sum, row) => sum + row.episodeCount, 0);
+  useEffect(() => {
+    if (!STATIC_SITE || mode !== "simulation" || !activeTask) return;
+    const controller = new AbortController();
+    const taskId = activeTask.id;
+    void Promise.all(activeTask.splits.map(split =>
+      read<DatasetEntries>(apiPrefix, `?dataset=${encodeURIComponent(split.datasetId)}&task=${encodeURIComponent(taskId)}`, controller.signal)
+        .then(value => [split.id, value.episodes.length] as const, () => null)))
+      .then(rows => { if (!controller.signal.aborted) setOnline({ taskId, counts: Object.fromEntries(rows.filter(row => row !== null)) }); });
+    return () => controller.abort();
+  }, [apiPrefix, mode, activeTask]);
+  const onlineCounts = online && online.taskId === activeTask?.id ? online.counts : null;
   function chooseTask(taskId: string) {
     setSelectedTaskId(taskId);
     setAutoPlay(false);
@@ -320,11 +366,11 @@ function DatasetBrowser({ embedded = false, mode }: {
     {!embedded && <section className="reviewHero"><div><div className="reviewEyebrow"><Camera size={16}/>{mode === "simulation" ? "SIMULATION · TASK-FIRST" : "REAL ROBOT · EGOCENTRIC"}</div><h2>{mode === "simulation" ? "Simulation 数据" : "Real & Ego 数据"}</h2><p>{mode === "simulation" ? "按任务浏览 Training、ID、三类 OOD 与失败恢复样本，同步回放三路相机和机器人动作。" : "浏览真实机器人示范与第一视角记录，查看任务指令、样本时长和已有相机画面。"}</p><span>{mode === "simulation" ? "24 tasks · 100 training + 25 evaluation episodes per task" : "Real robot demonstrations · Egocentric recordings"}</span></div>
       <div className="reviewStats"><div><strong>{mode === "simulation" ? catalog?.simulationTasks?.length ?? "—" : catalog?.datasets.length ?? "—"}</strong><small>{mode === "simulation" ? "任务" : "数据集"}</small></div><div><strong>{catalog ? episodeCount.toLocaleString() : "—"}</strong><small>样本</small></div></div>
     </section>}
-    {embedded ? <section className="datasetSummaryStrip" aria-label={mode === "simulation" ? "Simulation catalog summary" : "Real and ego catalog summary"}>
-      <div><strong>{mode === "simulation" ? catalog?.simulationTasks?.length ?? 24 : catalog?.datasets.length ?? "—"}</strong><span>{mode === "simulation" ? "Tasks" : "Datasets"}</span></div><div><strong>{catalog ? episodeCount.toLocaleString() : mode === "simulation" ? "3,000" : "—"}</strong><span>Episodes</span></div>
-      <div className="datasetSummaryAction"><span role="status">{error || (catalog ? (STATIC_SITE ? (mode === "simulation" ? "125 episodes per task; a sample is online" : "A sample of each dataset is online") : `${mode === "simulation" ? "125 episodes / task · " : ""}扫描于 ${new Date(catalog.scannedAt).toLocaleString()}`) : say("Loading the catalog…", `正在读取 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 目录…`))}</span>{!STATIC_SITE && <button type="button" disabled={loading} onClick={() => setRequest(current => current + 1)}><RefreshCw size={15}/>{loading ? "扫描中…" : "刷新"}</button>}</div>
+    {embedded ? <section className="datasetSummaryStrip" aria-label={mode === "simulation" ? "Simulation catalog summary" : say("Real-robot catalog summary", "Real and ego catalog summary")}>
+      <div><strong>{mode === "simulation" ? catalog?.simulationTasks?.length ?? 24 : catalog ? allDatasets.length : "—"}</strong><span>{mode === "simulation" ? "Tasks" : "Datasets"}</span></div><div><strong>{catalog ? episodeCount.toLocaleString() : mode === "simulation" ? "3,000" : "—"}</strong><span>Episodes</span></div>
+      <div className="datasetSummaryAction"><span role="status">{error || (catalog ? (STATIC_SITE ? (mode === "simulation" ? "One Training sample per task is online" : "A sample of each dataset is online") : `${mode === "simulation" ? "125 episodes / task · " : ""}扫描于 ${new Date(catalog.scannedAt).toLocaleString()}`) : say("Loading the catalog…", `正在读取 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 目录…`))}</span>{!STATIC_SITE && <button type="button" disabled={loading} onClick={() => setRequest(current => current + 1)}><RefreshCw size={15}/>{loading ? "扫描中…" : "刷新"}</button>}</div>
     </section> : <div className="rawReviewRefresh"><span role="status">{error || (catalog ? `最近扫描：${new Date(catalog.scannedAt).toLocaleString()}` : `正在读取 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 目录…`)}</span><button type="button" disabled={loading} onClick={() => setRequest(current => current + 1)}><RefreshCw size={15}/>{loading ? "扫描中…" : "刷新"}</button></div>}
-    {mode === "real" && <div className="realDatasetFilters"><div className="reportSwitch" aria-label={say("Data type", "数据类型筛选")}>{([["all", say("All", "全部")], ["robot", "Real robot"], ["ego", "Ego"]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}</div><label className="realSearch"><Search size={17}/><span className="curatedSrOnly">{say("Search datasets", "搜索 Real & Ego 数据集")}</span><input type="search" placeholder={say("Search datasets…", "搜索数据集…")} value={query} onChange={event => setQuery(event.target.value)}/></label></div>}
+    {mode === "real" && <div className="realDatasetFilters">{!STATIC_SITE && <div className="reportSwitch" aria-label="数据类型筛选">{([["all", "全部"], ["robot", "Real robot"], ["ego", "Ego"]] as const).map(([value, label]) => <button type="button" key={value} aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}</div>}<label className="realSearch"><Search size={17}/><span className="curatedSrOnly">{say("Search datasets", "搜索 Real & Ego 数据集")}</span><input type="search" placeholder={say("Search datasets…", "搜索数据集…")} value={query} onChange={event => setQuery(event.target.value)}/></label></div>}
     {error ? <p className="reviewError" role="alert">{error}</p> : mode === "simulation" ? <div className="simulationTaskWorkspace">
       <aside className="simulationTaskRail">
         <div className="simulationTaskRailHeading"><span>{say("Tasks", "Task · 任务")}</span><strong>{simulationTasks.length || 24}</strong></div>
@@ -336,20 +382,28 @@ function DatasetBrowser({ embedded = false, mode }: {
       </aside>
       <div className="simulationTaskStage">
         {activeTask && <header className="simulationTaskHeader"><div><span>Task {activeTask.sceneId + 1} of {simulationTasks.length}</span><h3>{activeTask.name}</h3>
-          <ul className="simTaskTags" aria-label="Capability tags">{taskTagsFor(activeTask.id).map(tag => <li key={tag} title={BOARD_TAGS.find(item => item.id === tag)?.rule}><CapabilityIcon tag={tag} size={22}/>{tagLabel(tag)}</li>)}</ul></div><strong>{activeTask.episodeCount}<small>episodes</small></strong></header>}
+          <ul className="simTaskTags" aria-label="Capability tags">{taskTagsFor(activeTask.id).map(tag => <li key={tag} title={BOARD_TAGS.find(item => item.id === tag)?.rule}><CapabilityIcon tag={tag} size={22}/>{tagLabel(tag)}</li>)}</ul></div>
+          <div className="simTaskHeaderSide"><strong className="simTaskCount">{activeTask.episodeCount}<small>episodes</small></strong>
+            <button type="button" className="simTaskDesignButton" aria-haspopup="dialog" onClick={() => setDesign({ taskId: activeTask.id, focus: null })}><BookOpen size={16}/>Task design</button></div></header>}
         {activeTask && <nav className="simulationSplitRail" aria-label={`${activeTask.name} data groups`}>{simulationSplits.map(definition => {
           const split = activeTask.splits.find(candidate => candidate.id === definition.id);
-          return <button type="button" key={definition.id} disabled={!split} aria-pressed={activeSplit?.id === definition.id} onClick={() => { setSplitId(definition.id); setAutoPlay(false); }}><span><strong>{definition.label}</strong>{!STATIC_SITE && <small>{definition.detail}</small>}</span><b>{split?.episodeCount ?? "—"}</b></button>;
+          const samples = onlineCounts?.[definition.id];
+          return <button type="button" key={definition.id} disabled={!split} aria-pressed={activeSplit?.id === definition.id} onClick={() => { setSplitId(definition.id); setAutoPlay(false); }}><span><strong>{definition.label}</strong>{!STATIC_SITE ? <small>{definition.detail}</small> : samples !== undefined && <small className={samples ? "" : "simSplitNoSample"}>{samples ? `${samples} online ${samples === 1 ? "sample" : "samples"}` : "No public sample"}</small>}</span><b>{split?.episodeCount ?? "—"}</b></button>;
         })}</nav>}
         {dataset && activeTask && activeSplit ? dataset.availability === "available"
-          ? <DatasetWorkspace key={`${dataset.id}:${activeTask.id}:${activeSplit.id}`} dataset={dataset} revision={revision} apiPrefix={apiPrefix} mode={mode} simulation={{ task: activeTask, split: activeSplit }} autoPlay={autoPlay}/>
+          ? <DatasetWorkspace key={`${dataset.id}:${activeTask.id}:${activeSplit.id}`} dataset={dataset} revision={revision} apiPrefix={apiPrefix} mode={mode} autoPlay={autoPlay}
+            simulation={{ task: activeTask, split: activeSplit, trainingOnline: !!onlineCounts?.training,
+              onOpenDesign: focus => setDesign({ taskId: activeTask.id, focus }), onShowTraining: () => { setSplitId("training"); setAutoPlay(false); } }}/>
           : <p className="reviewLoading">{say("This group is temporarily unavailable. Refresh to try again.", "此数据分组暂时不可读，请稍后刷新。")}{dataset.warnings.join(" ")}</p>
           : <p className="reviewLoading">{catalog ? say("Preparing the task groups…", "正在建立任务分组…") : say("Loading the catalog…", "正在读取目录…")}</p>}
       </div>
     </div> : <div className="realDatasetWorkspace">
-      <nav className="realDatasetList" aria-label={say("Real and ego datasets", "Real & Ego 数据集")}>{datasets.map(row => <button type="button" key={row.id} aria-pressed={dataset?.id === row.id} onClick={() => { setSelectedId(row.id); setAutoPlay(false); }}><strong>{row.name}</strong><span>{row.kind === "ego" ? "Ego" : "Real robot"} · {row.episodeCount.toLocaleString()} {say("episodes", "个样本")}</span>{!STATIC_SITE && <small>{row.format} · {row.cameras.length} 路相机{row.availability === "unavailable" ? " · 暂不可读" : ""}</small>}</button>)}</nav>
+      <nav className="realDatasetList" aria-label={say("Real-robot datasets", "Real & Ego 数据集")}>{datasets.map(row => <button type="button" key={row.id} aria-pressed={dataset?.id === row.id} onClick={() => { setSelectedId(row.id); setAutoPlay(false); }}><strong>{row.name}</strong><span>{row.kind === "ego" ? "Ego" : "Real robot"} · {row.episodeCount.toLocaleString()} {say("episodes", "个样本")}</span>{!STATIC_SITE && <small>{row.format} · {row.cameras.length} 路相机{row.availability === "unavailable" ? " · 暂不可读" : ""}</small>}</button>)}</nav>
       {dataset ? dataset.availability === "available" ? <DatasetWorkspace key={dataset.id} dataset={dataset} revision={revision} apiPrefix={apiPrefix} mode={mode} autoPlay={autoPlay}/> : <p className="reviewLoading">{say("This dataset is temporarily unavailable. Refresh to try again.", "此数据集暂时不可读，请稍后刷新。")}{dataset.warnings.join(" ")}</p> : <p className="reviewLoading">{catalog ? say("No matching dataset.", "没有匹配的数据集。") : say("Loading the catalog…", "正在读取目录…")}</p>}
     </div>}
+    {mode === "simulation" && design && activeTask?.id === design.taskId && <TaskDesignDrawer key={`${design.taskId}:${design.focus ?? ""}`} task={activeTask}
+      index={activeTask.sceneId} total={simulationTasks.length} apiPrefix={apiPrefix} online={onlineCounts} focus={design.focus}
+      trainingDataset={allDatasets.find(row => row.id === activeTask.splits.find(split => split.id === "training")?.datasetId)} onClose={() => setDesign(null)}/>}
     {!!catalog?.warnings.length && <details className="rawReviewWarnings"><summary>{say(`Catalog notes (${catalog.warnings.length})`, `目录提示（${catalog.warnings.length}）`)}</summary><ul>{catalog.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></details>}
   </div>;
 }

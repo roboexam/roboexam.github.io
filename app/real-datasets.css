@@ -18,3 +18,84 @@
 .simulationTaskRail nav button[aria-pressed=true] .simTaskTagIcons .capabilityIcon{opacity:1}
 .simTaskTags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
 .simTaskTags li{display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 5px;color:#203b62;font-size:calc(15px * var(--type-scale, 1));font-weight:600;border:1px solid #d6e0ed;border-radius:999px;background:#fff}
+
+/* simulation task header: the episode count with the Task design button under it */
+.simTaskHeaderSide{display:grid;justify-items:end;gap:9px;flex:none}
+.simulationTaskHeader .simTaskCount{display:flex;align-items:baseline;gap:6px;color:#285bd8;font-size:calc(25px * var(--type-scale, 1));font-variant-numeric:tabular-nums}
+.simulationTaskHeader .simTaskCount small{color:#75849a;font-size:calc(14px * var(--type-scale, 1));font-weight:600;text-transform:uppercase}
+.simTaskDesignButton,.simNoSampleActions button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:7px 15px;color:#203b62;font:inherit;font-size:calc(15px * var(--type-scale, 1));font-weight:650;line-height:1.2;text-align:left;border:1px solid #b9cdea;border-radius:999px;background:#fff;cursor:pointer}
+.simTaskDesignButton:hover,.simNoSampleActions button:hover{color:#174e8c;border-color:#8eb4e6;background:#f3f8ff}
+.simTaskDesignButton svg,.simNoSampleActions button svg{flex:none}
+.simulationSplitRail small.simSplitNoSample{color:#8a7650}
+
+/* a simulation group without a public sample: say so and point to the task design */
+.simNoSample{display:grid;grid-template-columns:46px minmax(0,1fr);gap:15px;align-items:start;padding:22px;border:1px dashed #cfdbea;border-radius:10px;background:#fbfcfe}
+.simNoSampleIcon{display:grid;width:46px;height:46px;place-items:center;color:#5d6f87;border-radius:11px;background:#eef2f7}
+.simNoSampleBody h4{margin:3px 0 6px;color:#203b62;font-size:calc(18px * var(--type-scale, 1));font-weight:650;line-height:1.35}
+.simNoSampleBody>p{margin:0;color:#5f6f84;font-size:calc(16px * var(--type-scale, 1));line-height:1.6}
+.simNoSampleCondition{margin:14px 0 0;padding:12px 15px;border-left:3px solid #8eb4e6;border-radius:0 8px 8px 0;background:#f3f7fd}
+.simNoSampleCondition strong{display:block;color:#194c8c;font-size:calc(15px * var(--type-scale, 1));font-weight:700}
+.simNoSampleCondition p{margin:4px 0 0;color:#4d5f77;font-size:calc(15.5px * var(--type-scale, 1));line-height:1.55}
+.simNoSampleActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.simNoSampleActions button:first-child{color:#fff;border-color:#285bd8;background:#285bd8}
+.simNoSampleActions button:first-child:hover{color:#fff;border-color:#1f4fc0;background:#1f4fc0}
+
+/* task design drawer (Datasets → Simulation → Task design) */
+.taskDesignDialog{inset:0 0 0 auto;margin:0 0 0 auto;width:min(620px,100vw);max-width:none;height:100dvh;max-height:none;padding:0;border:0;background:#fff;color:var(--ink);overflow-y:auto;overscroll-behavior:contain;box-shadow:-20px 0 80px #14254324}
+.taskDesignDialog::backdrop{background:#18243b55;backdrop-filter:blur(3px)}
+.taskDesignDialog[open]{animation:taskDesignIn .2s ease-out}
+@keyframes taskDesignIn{from{transform:translateX(28px);opacity:.6}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.taskDesignDialog[open]{animation:none}}
+.taskDesignSheet{min-height:100%;padding:0 28px 40px;box-sizing:border-box}
+.taskDesignTop{position:sticky;top:0;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 -28px;padding:24px 28px 18px;background:#fffffff2;backdrop-filter:blur(10px);border-bottom:1px solid #e2e7ee}
+.taskDesignEyebrow{margin:0;color:#66748b;font-size:calc(14px * var(--type-scale, 1));font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.taskDesignTop h2{margin:6px 0 9px;color:#172236;font-size:calc(27px * var(--type-scale, 1));font-weight:600;line-height:1.2;letter-spacing:-.03em}
+.taskDesignOrigin{display:inline-flex;margin:0;padding:3px 11px;color:#194c8c;font-size:calc(14.5px * var(--type-scale, 1));font-weight:650;border:1px solid #c9daf3;border-radius:999px;background:#eef4ff}
+.taskDesignOrigin[data-origin=new]{color:#6b3fa0;border-color:#dccbf1;background:#f5effc}
+.taskDesignClose{flex:none;display:grid;width:44px;height:44px;place-items:center;color:#2c3b50;border:1px solid #dce5ef;border-radius:10px;background:#fff;cursor:pointer}
+.taskDesignClose:hover{color:#174e8c;border-color:#8eb4e6}
+.taskDesignLead{padding:20px 0 18px;border-bottom:1px solid #e9edf3}
+.taskDesignRequirement{margin:0 0 8px;color:#172236;font-size:calc(20px * var(--type-scale, 1));font-weight:600;line-height:1.4;letter-spacing:-.015em}
+.taskDesignLead>p:not(.taskDesignRequirement){margin:0;color:#5f6f84;font-size:calc(16px * var(--type-scale, 1));line-height:1.6}
+.taskDesignRationale{margin-top:14px;padding:12px 15px;border-radius:10px;background:#f6f3fc}
+.taskDesignRationale strong{display:block;color:#6b3fa0;font-size:calc(13.5px * var(--type-scale, 1));font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.taskDesignRationale p{margin:5px 0 0;color:#3f3d57;font-size:calc(16px * var(--type-scale, 1));line-height:1.6}
+.taskDesignSection{padding:20px 0 18px;border-bottom:1px solid #e9edf3}
+.taskDesignSection h3{margin:0 0 12px;color:#66748b;font-size:calc(14px * var(--type-scale, 1));font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.taskDesignInstruction{margin:0;padding:13px 16px;color:#203b62;font-size:calc(16.5px * var(--type-scale, 1));line-height:1.6;border-left:3px solid #285bd8;border-radius:0 8px 8px 0;background:#f3f7fd}
+.taskDesignNote{margin:8px 0 0;color:#7a879a;font-size:calc(14.5px * var(--type-scale, 1));line-height:1.5}
+.taskDesignTags{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.taskDesignTags li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.taskDesignTags strong{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#203b62;font-size:calc(16.5px * var(--type-scale, 1));font-weight:650}
+.taskDesignTags em{padding:1px 8px;color:#8a5a12;font-size:calc(13px * var(--type-scale, 1));font-style:normal;font-weight:650;border-radius:999px;background:#fdf1e2}
+.taskDesignTags p{margin:3px 0 0;color:#5f6f84;font-size:calc(15.5px * var(--type-scale, 1));line-height:1.55}
+.taskDesignTags p.taskDesignConditional{color:#8a5a12}
+.taskDesignFacts{display:grid;margin:0}
+.taskDesignFacts>div{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;padding:9px 0;border-top:1px solid #f0f3f7}
+.taskDesignFacts>div:first-child{border-top:0;padding-top:0}
+.taskDesignFacts dt{color:#66748b;font-size:calc(15px * var(--type-scale, 1));font-weight:650}
+.taskDesignFacts dd{margin:0;color:#2c3b50;font-size:calc(15.5px * var(--type-scale, 1));line-height:1.55}
+.taskDesignConditions{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.taskDesignConditions>li{padding:14px 16px;border:1px solid #dce5ef;border-radius:11px;background:#fff;scroll-margin-top:150px}
+.taskDesignConditions>li[data-focus]{border-color:#8eb4e6;box-shadow:0 0 0 3px #e3edfc}
+.taskDesignConditionHead{display:flex;align-items:center;gap:9px}
+.taskDesignConditionHead span{flex:none;padding:2px 8px;color:#fff;font-size:calc(13px * var(--type-scale, 1));font-weight:700;border-radius:6px;background:#285bd8}
+.taskDesignConditionHead strong{flex:1;min-width:0;color:#203b62;font-size:calc(16.5px * var(--type-scale, 1));font-weight:650}
+.taskDesignConditionHead b{color:#64758a;font-size:calc(14.5px * var(--type-scale, 1));font-weight:600;white-space:nowrap}
+.taskDesignConditions>li>p{margin:7px 0 0;color:#4d5f77;font-size:calc(15.5px * var(--type-scale, 1));line-height:1.55}
+.taskDesignSpecific{margin-top:10px;padding:10px 12px;border-radius:8px;background:#f3f7fd}
+.taskDesignSpecific strong{display:block;color:#194c8c;font-size:calc(14.5px * var(--type-scale, 1));font-weight:700}
+.taskDesignSpecific p{margin:4px 0 0;color:#2c3b50;font-size:calc(15.5px * var(--type-scale, 1));line-height:1.55}
+.taskDesignSpecific small{display:block;margin-top:5px;color:#6c7b8f;font-size:calc(14px * var(--type-scale, 1));line-height:1.5}
+.taskDesignConditions details{margin-top:10px}
+.taskDesignConditions summary{width:max-content;max-width:100%;color:#285bd8;font-size:calc(15px * var(--type-scale, 1));font-weight:650;cursor:pointer}
+.taskDesignConditions details p{margin:8px 0 0;color:#5f6f84;font-size:calc(15px * var(--type-scale, 1));line-height:1.6}
+.taskDesignConditions details p span{color:#2c3b50;font-weight:650}
+.taskDesignConditions>li>p.taskDesignOnline{display:inline-flex;margin:12px 0 0;padding:2px 10px;color:#16725f;font-size:calc(13.5px * var(--type-scale, 1));font-weight:650;border-radius:999px;background:#e7f6f1}
+.taskDesignConditions>li>p.taskDesignOnline.isMissing{color:#6c7b8f;background:#f0f3f7}
+.taskDesignSource{margin:18px 0 0;color:#7a879a;font-size:calc(14px * var(--type-scale, 1));line-height:1.55}
+@media(max-width:700px){.simulationTaskHeader{flex-wrap:wrap}.simTaskHeaderSide{width:100%;grid-auto-flow:column;justify-content:space-between;align-items:center}.simulationTaskHeader .simTaskCount{font-size:calc(21px * var(--type-scale, 1))}}
+@media(max-width:560px){.simNoSample{grid-template-columns:1fr;padding:16px}.taskDesignSheet{padding:0 18px 32px}.taskDesignTop{margin:0 -18px;padding:18px 18px 14px}.taskDesignTop h2{font-size:calc(22px * var(--type-scale, 1))}.taskDesignRequirement{font-size:calc(18px * var(--type-scale, 1))}.taskDesignFacts>div{grid-template-columns:1fr;gap:2px}}
+.simNoSampleCondition p b{color:#203b62;font-weight:650}
+.taskDesignDialog .taskDesignSection h3{margin:0 0 12px;color:#66748b;font-size:calc(14px * var(--type-scale, 1));font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.taskDesignDialog .taskDesignTop h2{color:#172236}

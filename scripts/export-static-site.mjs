@@ -121,8 +121,9 @@ async function datasetEpisodes(prefix, query, group, label, count = datasetSampl
   await snapshot(`/api/${prefix}${query}`, () => ({ ...entries, episodes: kept }));
 }
 
-console.log("· Datasets: Real & Ego");
-const real = await snapshot("/api/real-datasets");
+console.log("· Datasets: Real robot");
+// RoboExam has no egocentric data: ego recordings mounted on the review server stay out of the public snapshot.
+const real = await snapshot("/api/real-datasets", (body) => ({ ...body, datasets: body.datasets.filter((row) => row.kind !== "ego") }));
 for (const dataset of real?.datasets ?? []) {
   if (dataset.availability === "available") await datasetEpisodes("real-datasets", `?dataset=${encodeURIComponent(dataset.id)}`, "datasets-real", dataset.id);
 }
