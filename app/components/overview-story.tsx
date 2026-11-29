@@ -324,11 +324,12 @@ export function OverviewBenchmark({ onTrack, onOpenTask }: { onTrack: (track: Tr
 
     <div className="tagFilter" role="group" aria-label="Filter tasks by capability tag">
       <button type="button" aria-pressed={tag === null} onClick={() => setTag(null)}>{`All ${overviewStats.tasks}`}</button>
-      {overviewTags.map((item) => <button type="button" key={item.id} aria-pressed={tag === item.id} onClick={() => setTag(tag === item.id ? null : item.id)}>
-        <CapabilityIcon tag={item.id} size={20}/><b>{item.letter}</b>{item.label}<small>{item.tasks.length}</small>
+      {overviewTags.map((item) => <button type="button" key={item.id} aria-pressed={tag === item.id} onClick={() => setTag(tag === item.id ? null : item.id)}
+        title={`${item.label}: ${item.tasks.length} of ${overviewStats.tasks} tasks`}>
+        <CapabilityIcon tag={item.id} size={20}/><b>{item.letter}</b>{item.label}
       </button>)}
     </div>
-    <p className="tagRule" aria-live="polite">{active ? `${active.label}: ${active.rule}` : "Six overlapping tags describe what each task needs. Pick one to filter; click a task to watch it in Datasets."}</p>
+    <p className="tagRule" aria-live="polite">{active ? `${active.label} · ${active.tasks.length} of ${overviewStats.tasks} tasks. ${active.rule}` : "Six overlapping tags describe what each task needs. Pick one to filter; click a task to watch it in Datasets."}</p>
     <ul className="taskGallery" ref={gallery} aria-label="The 24 simulation tasks">
       {galleryTasks.map((task) => <TaskTile key={task.id} task={task} dimmed={tag !== null && !task.tags.includes(tag)} onOpen={onOpenTask}/>)}
     </ul>

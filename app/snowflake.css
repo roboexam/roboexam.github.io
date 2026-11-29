@@ -7,7 +7,7 @@
 .snowHeading { display: block; }
 .snowHeading .eyebrow { margin: 0; }
 .snowHeading h2 { margin: 8px 0 0; font-size: var(--text-section); font-weight: 680; line-height: 1.12; letter-spacing: -.04em; }
-.snowHeading > p { max-width: 820px; margin: 12px 0 0; color: var(--re-copy); line-height: 1.6; }
+.snowHeading > p { margin: 12px 0 0; color: var(--re-copy); line-height: 1.6; }
 .snowStage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .snowMain { position: relative; min-width: 0; display: grid; gap: 12px; }
 .snowCanvas { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border: 1px solid var(--re-line); border-radius: 20px;
@@ -38,7 +38,12 @@
 .isMoving .snowLabels > :not(.snowTooltip) { opacity: 0; transition: none; }
 .snowLabels > * { position: absolute; }
 .snowLabels > svg.snowLeaders { inset: 0; width: 100%; height: 100%; }
-.snowLeaders polyline { fill: none; stroke: var(--track); stroke-width: 1.1; stroke-opacity: .55; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.snowLeaders path { fill: none; stroke: var(--track); stroke-width: 1.1; stroke-opacity: .36; stroke-linecap: round; vector-effect: non-scaling-stroke; transition: stroke-opacity .2s, stroke-width .2s; }
+.snowLeaders circle { fill: var(--track); fill-opacity: .7; transition: fill-opacity .2s; }
+.snowLeaders.hasActive g path { stroke-opacity: .1; }
+.snowLeaders.hasActive g circle { fill-opacity: .15; }
+.snowLeaders g.active path { stroke-opacity: 1; stroke-width: 2.4; }
+.snowLeaders g.active circle { fill-opacity: 1; }
 .snowProngLabel { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 5px 12px 5px 5px; color: var(--snow-ink); font-size: calc(16px * var(--type-scale, 1)); font-weight: 650; letter-spacing: -.005em; white-space: nowrap; border-radius: 11px; background: #ffffffe6; border: 1px solid color-mix(in srgb, var(--track) 40%, transparent); }
 .snowProngLabel.toLeft { transform: translate(-100%, 0); }
 .snowProngLabel.toRight { transform: translate(0, 0); }
@@ -56,6 +61,9 @@
 .snowClimberLabel em { color: var(--track); font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; }
 .snowClimberLabel i { align-self: center; padding: 1px 4px; color: var(--track); font-size: calc(14px * var(--type-scale, 1)); font-style: normal; font-weight: 750; letter-spacing: .03em; text-shadow: none; border-radius: 4px; background: color-mix(in srgb, var(--track) 13%, #ffffff); }
 .snowClimberLabel.lead { font-weight: 720; }
+.snowClimberLabel { pointer-events: auto; cursor: default; transition: opacity .2s; }
+.snowClimberLabel.dim { opacity: .35; }
+.snowClimberLabel.active { z-index: 1; }
 .snowClimberLabel .methodLogo { align-self: center; }
 /* close-ups: each track's callouts form a quadrant under a heading; a note marks values that are not per capability (T4) */
 .snowQuadrantHead, .snowQuadrantNote { transform: translate(0, -50%); white-space: nowrap; text-shadow: 0 0 3px #fbfbfe, 0 0 3px #fbfbfe; }
@@ -134,9 +142,9 @@
 .snowPanelTrack span { color: var(--snow-ink); font-size: calc(16.5px * var(--type-scale, 1)); font-weight: 650; }
 .snowPanelTrack small { margin-left: auto; color: var(--re-faint); font-size: calc(15.5px * var(--type-scale, 1)); }
 .snowPanelClimbers { display: grid; gap: 2px; margin: 8px 0 6px; padding: 0; list-style: none; }
-.snowPanelClimbers li { position: relative; display: grid; grid-template-columns: 22px 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0 6px; color: var(--re-copy); font-size: calc(16.5px * var(--type-scale, 1)); }
-.snowPanelClimbers li::after { content: ""; position: absolute; left: 58px; right: 0; bottom: 1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--track) var(--reach), #efeef5 var(--reach)); opacity: .75; }
-.snowPanelClimbers li > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.snowPanelClimbers li { position: relative; display: grid; grid-template-columns: 20px 18px minmax(0, 1fr) auto; align-items: center; gap: 6px; padding: 4px 0; color: var(--re-copy); font-size: calc(16.5px * var(--type-scale, 1)); }
+/* one line per method: the panel is a fixed 340 px, so the name stops growing with the wide-screen type scale */
+.snowPanelClimbers li > span { overflow: hidden; font-size: calc(15.5px * min(var(--type-scale, 1), 1.1)); white-space: nowrap; text-overflow: ellipsis; }
 .snowPanelClimbers li:first-child { color: var(--snow-ink); font-weight: 640; }
 .snowPanelClimbers em { color: var(--snow-ink); font-style: normal; font-weight: 680; font-variant-numeric: tabular-nums; }
 .snowPanelLevels p { margin: 6px 0 0; color: var(--re-faint); font-size: calc(16px * var(--type-scale, 1)); font-style: italic; }

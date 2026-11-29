@@ -125,6 +125,8 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
     return full ? toScreen(item.arm.spots.get(key)!) : toScreen(item.arm.peakSpots.get(key)!, climbHeight(item.climber.t));
   };
 
+  // the method under the pointer, on the crystal or on its label: its leader and label stand out, the rest recede
+  const activeKey = hover ? spotKey(hover.prong, hover.climber) : null;
   const layout = useMemo(() => (centre ? layoutColumn(overall, toColumn, pixels) : layoutArm(arms[focus], toScreen, pixels)),
     [centre, overall, arms, focus, toColumn, toScreen, pixels]);
   const tips = useMemo(() => layoutTips(arms, toScreen, pixels), [arms, toScreen, pixels]);
@@ -165,9 +167,11 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
                 <i><CapabilityIcon tag="ALL" size={compact ? 22 : 28}/></i>{!compact && <span><strong>Overall</strong></span>}
               </button>
             </> : <>
-              <svg className="snowLeaders" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
-                {layout.callouts.map((item) => <polyline key={item.key} style={track(item.prong.track)}
-                  points={[item.start, item.elbow, item.end].map((p) => `${round(p.x)},${round(p.y)}`).join(" ")}/>)}
+              <svg className={`snowLeaders ${activeKey ? "hasActive" : ""}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+                {layout.callouts.map((item) => <g key={item.key} className={item.key === activeKey ? "active" : ""} style={track(item.prong.track)}>
+                  <path d={item.path}/>
+                  <circle cx={round(item.start.x)} cy={round(item.start.y)} r={2.2}/>
+                </g>)}
               </svg>
               {layout.contours.map(({ level, at }) => <span key={level} className={`snowContourLabel ${level === SNOW_SCALE ? "summit" : ""}`} style={pct(at)}>
                 {level === SNOW_SCALE ? "100 · summit" : level}
@@ -178,8 +182,10 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
                 className={`${note ? "snowQuadrantNote" : "snowQuadrantHead"} ${left ? "toLeft" : ""}`} style={{ ...pct(anchor), ...track(prong.track) }}>
                 {note ? QUADRANT_NOTE : <><b>{prong.track}</b>{prong.title}</>}
               </span>)}
-              {layout.callouts.map(({ key, prong, climber, anchor, left }) => <span key={key} className={`snowClimberLabel ${left ? "toLeft" : ""} ${climber.rank === 1 ? "lead" : ""}`}
-                style={{ ...pct(anchor), ...track(prong.track) }}>
+              {layout.callouts.map(({ key, prong, climber, anchor, left }) => <span key={key}
+                className={`snowClimberLabel ${left ? "toLeft" : ""} ${climber.rank === 1 ? "lead" : ""} ${key === activeKey ? "active" : activeKey ? "dim" : ""}`}
+                style={{ ...pct(anchor), ...track(prong.track) }}
+                onMouseEnter={() => setHover({ arm: current, prong, climber })} onMouseLeave={() => setHover(null)}>
                 {compact && <i>{prong.track}</i>}<MethodLogo label={climber.label} size={compact ? 16 : 19}/>{shortLabel(climber.label)}<em>{fmt(climber.value)}</em>
               </span>)}
             </>}
@@ -226,7 +232,7 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
           {current.prongs.map((prong) => <li key={prong.track} data-spotlight style={track(prong.track)}>
             <div className="snowPanelTrack"><TrackIcon track={prong.track} size={26}/><b>{prong.track}</b><span>{prong.title}</span><small>{prong.metric}</small></div>
             {prong.climbers.length ? <ol className="snowPanelClimbers">
-              {prong.climbers.slice(0, 3).map((climber) => <li key={climber.id} style={{ ["--reach" as string]: `${round(Math.min(1, climber.value / SNOW_SCALE) * 100)}%` }}>
+              {prong.climbers.slice(0, 3).map((climber) => <li key={climber.id}>
                 <Medal rank={climber.rank}/>
                 <MethodLogo label={climber.label}/>
                 <span>{shortLabel(climber.label)}</span>
@@ -395,13 +401,14 @@ function layoutCallouts(inputs: CalloutInput[], taken: Box[], { ux, uy, compact,
       const y = ys[i];
       taken.push(boxAt(y, width(item)));
       const end = { x: column + (left ? 5 : -5) * ux, y };
-      // leave the medallion toward the label, then run level into it
-      const elbow = { x: end.x + (left ? 1 : -1) * Math.min(Math.abs(end.x - item.bead.x) * 0.35, 28 * ux), y };
-      const dx = elbow.x - item.bead.x;
-      const dy = elbow.y - item.bead.y;
-      const k = item.rim / (Math.hypot(dx, dy) || 1);
-      const start = { x: item.bead.x + dx * k, y: item.bead.y + dy * k };
-      return { key: spotKey(item.prong, item.climber), prong: item.prong, climber: item.climber, start, elbow, end, anchor: { x: column, y }, left };
+      // an S-curve: it leaves the medallion's rim level, toward the label, and arrives level at the label,
+      // so leaders read as one tidy bundle instead of crossing diagonals
+      const start = { x: item.bead.x + (left ? -1 : 1) * item.rim, y: item.bead.y };
+      const reach = Math.max(Math.abs(end.x - start.x) * 0.5, 24 * ux);
+      const c1 = { x: start.x + (left ? -1 : 1) * reach, y: start.y };
+      const c2 = { x: end.x + (left ? 1 : -1) * reach, y: end.y };
+      const path = `M${round(start.x)},${round(start.y)} C${round(c1.x)},${round(c1.y)} ${round(c2.x)},${round(c2.y)} ${round(end.x)},${round(end.y)}`;
+      return { key: spotKey(item.prong, item.climber), prong: item.prong, climber: item.climber, start, end, path, anchor: { x: column, y }, left };
     }));
   });
   return { callouts, heads };
