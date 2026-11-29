@@ -152,7 +152,7 @@ export function OverviewQuestion() {
     <div className="storyHead">
       <p className="eyebrow">Why RoboExam</p>
       <h2 id="story-question-title">Three components are shaping robotic agents.</h2>
-      <p className="storyLede">Robotic agents increasingly combine vision-language reasoning, action-outcome prediction and robot control, and they do so in different ways. Gemini Robotics 1.5 uses a VLM to orchestrate a vision-language-action model; World Action Planner combines VLM action proposals with world-model rollouts.</p>
+      <p className="storyLede">Robotic agents increasingly combine vision-language reasoning, action-outcome prediction and robot control, in different ways: Gemini Robotics 1.5 uses a VLM to orchestrate a VLA model, and World Action Planner pairs VLM action proposals with <span className="noBreak">world-model rollouts.</span></p>
     </div>
 
     <div className="introLoop" ref={loop}>

@@ -132,3 +132,4 @@
 .storyLede, .storyHead p, .tourCaption p, .tourNote, .tagRule, .figureNote, .paperFigure figcaption, .findingLead, .findingFoot, .findingNote,
 .demoHeading > p, .pageHeading > p, .snowHeading > p, .datasetPageHeading > p, .datasetSourceContext > p, .whyPanel > p, .conditionStrip p { text-wrap: pretty; }
 .storyHead h2, .introThen, .whyQuestion, .tourCaption h3, .findingCard h3 { text-wrap: pretty; }
+.noBreak { white-space: nowrap; }
