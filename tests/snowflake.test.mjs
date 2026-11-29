@@ -28,14 +28,18 @@ test("six arms are the capability tags, each ending in a T1–T4 fork outside th
   }
 });
 
+// T4's real-robot tasks carry no capability tags, so its prong reads each method's overall success rate.
+const readFor = (prong, tag) => (row) => (prong.real ? row.overall : row.tags[tag]);
+
 test("climbers are exactly the ranked rows with a tag score, on the shared 0–100 altitude", () => {
   for (const arm of arms) {
     for (const prong of arm.prongs) {
       const track = board.find((item) => item.id === prong.track);
-      const expected = track.rows.filter((row) => row.ranked && typeof row.tags[arm.tag] === "number");
+      const read = readFor(prong, arm.tag);
+      const expected = track.rows.filter((row) => row.ranked && typeof read(row) === "number");
       assert.equal(prong.climbers.length, expected.length, `${arm.tag} ${prong.track}`);
       for (const climber of prong.climbers) {
-        assert.equal(climber.value, track.rows.find((row) => row.id === climber.id).tags[arm.tag]);
+        assert.equal(climber.value, read(track.rows.find((row) => row.id === climber.id)));
         assert.ok(climber.t >= 0 && climber.t <= 1);
         assert.ok(Math.abs(climber.t - climber.value / prong.scale) < 1e-9);
       }
@@ -44,7 +48,24 @@ test("climbers are exactly the ranked rows with a tag score, on the shared 0–1
       if (!prong.climbers.length) assert.ok(prong.pending, "empty prongs say why");
     }
   }
-  assert.ok(arms.every((arm) => arm.prongs[3].climbers.length === 0), "T4 is scored per real-robot task, not per tag");
+});
+
+test("T4 shows its real-robot success rate, the same on every arm and in the centre, and says so", () => {
+  const t4 = board.find((item) => item.id === "T4");
+  assert.ok(t4.rows.length > 0 && t4.rows.every((row) => row.real && Object.values(row.tags).every((value) => value === null)), "real tasks are not tag-scored");
+  const expected = t4.rows.filter((row) => row.ranked && typeof row.overall === "number")
+    .map((row) => ({ id: row.id, value: row.overall })).sort((a, b) => b.value - a.value);
+  for (const arm of [...arms, overall]) {
+    const prong = arm.prongs.find((item) => item.track === "T4");
+    assert.equal(prong.real, true);
+    assert.equal(prong.pending, null);
+    assert.ok(prong.note && /capability/.test(prong.note), "the caveat is shown with the values");
+    assert.match(prong.metric, /real cases/);
+    assert.deepEqual(prong.climbers.map((climber) => climber.value), expected.map((item) => item.value), arm.tag);
+    assert.deepEqual(new Set(prong.climbers.map((climber) => climber.id)), new Set(expected.map((item) => item.id)));
+  }
+  // simulation tracks keep their per-capability values
+  for (const arm of arms) assert.ok(arm.prongs.filter((prong) => prong.track !== "T4").every((prong) => !prong.real && prong.note === null));
 });
 
 test("every route shares one altitude scale, and neighbouring forks never touch", () => {
@@ -102,16 +123,18 @@ test("each climber stands on its own altitude ring, clear of the others where th
   }
 });
 
-test("the centre ranks each method by its mean over all six capabilities", () => {
+test("the centre ranks each method by its mean over all six capabilities (T4 by its real-robot success rate)", () => {
   assert.equal(overall.tag, "ALL");
   for (const prong of overall.prongs) {
     const track = board.find((item) => item.id === prong.track);
-    const expected = track.rows.filter((row) => row.ranked && capabilityMean(row) !== null);
+    const read = prong.real ? (row) => row.overall : capabilityMean;
+    const expected = track.rows.filter((row) => row.ranked && read(row) !== null);
     assert.equal(prong.climbers.length, expected.length, prong.track);
     for (const climber of prong.climbers) {
       const row = track.rows.find((item) => item.id === climber.id);
       const tags = Object.values(row.tags);
-      assert.ok(Math.abs(climber.value - tags.reduce((sum, value) => sum + value, 0) / tags.length) < 1e-9);
+      if (prong.real) assert.equal(climber.value, row.overall);
+      else assert.ok(Math.abs(climber.value - tags.reduce((sum, value) => sum + value, 0) / tags.length) < 1e-9);
       assert.equal(overall.spots.get(spotKey(prong, climber)).y, columnHeight(climber.value));
     }
   }

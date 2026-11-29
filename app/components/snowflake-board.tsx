@@ -17,6 +17,12 @@ const H = 1000;
 const FOCUS_ANGLE = 90; // close-up: the arm hangs from the top edge; its fork is the summit and the routes fan down from it
 const TRACK_COLORS: Record<TrackId, string> = { T1: "#4a56c0", T2: "#7650b4", T3: "#a94b9c", T4: "#e07d73" };
 const MOVE_MS = 900;
+/** Callout quadrant of each track: T1 lower left, T2 upper left, T3 lower right, T4 upper right. */
+const QUADRANT: Record<TrackId, { left: boolean; upper: boolean }> = {
+  T1: { left: true, upper: false }, T2: { left: true, upper: true }, T3: { left: false, upper: false }, T4: { left: false, upper: true },
+};
+/** Under the heading of a quadrant whose values are not split by capability (T4's real-robot success rate). */
+const QUADRANT_NOTE = "All real-robot tasks · not per capability";
 
 type Camera = { rot: number; f: Vec; s: number };
 type Hover = { arm: SnowArm; prong: SnowProng; climber: Climber } | null;
@@ -153,10 +159,7 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
               {arms.map((item, index) => <button type="button" tabIndex={-1} key={item.tag} className={`snowTipLabel ${index === focus ? "active" : ""}`}
                 style={pct(tips[index])} onClick={() => move(index, false)}>
                 <i><CapabilityIcon tag={item.tag} size={compact ? 24 : 34}/></i>
-                {!compact && <span><strong>{item.label}</strong>
-                  <span className="snowTipBars">{item.prongs.map((prong) => <em key={prong.track} title={prong.track}
-                    style={{ ...track(prong.track), ["--reach" as string]: `${round(prong.best === null ? 0 : Math.min(1, prong.best / SNOW_SCALE) * 100)}%` }}/>)}</span>
-                </span>}
+                {!compact && <span><strong>{item.label}</strong></span>}
               </button>)}
               <button type="button" tabIndex={-1} className={`snowCentreLabel ${centre ? "active" : ""}`} style={pct(toScreen({ x: 0, y: 0 }))} onClick={() => move(CENTRE, false)}>
                 <i><CapabilityIcon tag="ALL" size={compact ? 22 : 28}/></i>{!compact && <span><strong>Overall</strong></span>}
@@ -171,14 +174,18 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
               </span>)}
               {layout.routes.map(({ prong, at }) => <span key={prong.track} className={`snowRouteChip ${prong.pending ? "pending" : ""}`}
                 style={{ ...pct(at), ...track(prong.track) }}><TrackIcon track={prong.track} size={compact ? 22 : 30}/><b>{prong.track}</b></span>)}
+              {layout.heads.map(({ prong, anchor, left, note }) => <span key={`${prong.track}:${note ? "note" : "head"}`}
+                className={`${note ? "snowQuadrantNote" : "snowQuadrantHead"} ${left ? "toLeft" : ""}`} style={{ ...pct(anchor), ...track(prong.track) }}>
+                {note ? QUADRANT_NOTE : <><b>{prong.track}</b>{prong.title}</>}
+              </span>)}
               {layout.callouts.map(({ key, prong, climber, anchor, left }) => <span key={key} className={`snowClimberLabel ${left ? "toLeft" : ""} ${climber.rank === 1 ? "lead" : ""}`}
                 style={{ ...pct(anchor), ...track(prong.track) }}>
-                <i>{prong.track}</i><MethodLogo label={climber.label} size={compact ? 16 : 19}/>{shortLabel(climber.label)}<em>{fmt(climber.value)}</em>
+                {compact && <i>{prong.track}</i>}<MethodLogo label={climber.label} size={compact ? 16 : 19}/>{shortLabel(climber.label)}<em>{fmt(climber.value)}</em>
               </span>)}
             </>}
             {hover && <div className="snowTooltip" style={{ ...pct(hoverAt(hover)), ...track(hover.prong.track) }}>
               <div className="snowTooltipHead"><MethodLogo label={hover.climber.label} size={28}/><strong>{hover.climber.label}</strong><Medal rank={hover.climber.rank} size={18}/></div>
-              <span>{hover.prong.track} · {hover.prong.title} · {hover.arm.label}</span>
+              <span>{hover.prong.track} · {hover.prong.title} · {hover.prong.real ? "all real-robot tasks" : hover.arm.label}</span>
               <b>{fmt(hover.climber.value)} <small>{hover.prong.metric} · rank {hover.climber.rank} of {hover.prong.climbers.length}</small></b>
             </div>}
           </div>
@@ -226,6 +233,7 @@ export function SnowflakeBoard({ onBreakdown }: { onBreakdown: (track: TrackId) 
                 <em><CountUp value={climber.value} decimals={1} duration={900}/></em>
               </li>)}
             </ol> : <p>{prong.pending}</p>}
+            {prong.note && <p className="snowPanelNote">{prong.note}</p>}
             {prong.climbers.length > 0 && <button type="button" onClick={() => onBreakdown(prong.track)}>
               {prong.climbers.length > 3 ? `+${prong.climbers.length - 3} more · ` : ""}All {prong.track} results
             </button>}
@@ -283,7 +291,7 @@ function Prong({ arm, prong, onHover }: { arm: SnowArm; prong: SnowProng; onHove
 
 type Box = { x0: number; x1: number; y0: number; y1: number };
 const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-type CalloutInput = { prong: SnowProng; climber: Climber; bead: Vec; rim: number; left: boolean };
+type CalloutInput = { prong: SnowProng; climber: Climber; bead: Vec; rim: number };
 type Units = { ux: number; uy: number; compact: boolean; s: number };
 
 function units(pixels: { w: number; h: number; s?: number }): Units {
@@ -306,38 +314,84 @@ const chipBox = ({ ux, uy, compact }: Units, at: Vec): Box => {
   return { x0: at.x - half * ux, x1: at.x + half * ux, y0: at.y, y1: at.y + (compact ? 30 : 40) * uy };
 };
 
+/** A contour value (centred on its ring), which callouts keep clear of. */
+const contourBox = ({ ux, uy, s }: Units, at: Vec, width = 34): Box =>
+  ({ x0: at.x - (width / 2) * s * ux, x1: at.x + (width / 2) * s * ux, y0: at.y - 11 * s * uy, y1: at.y + 11 * s * uy });
+
 /**
- * Methods are called out in two columns — the left half of the view to the
- * left, the right half to the right — each label level with its medallion
- * where it can be, joined to it by a leader. Narrow canvases call out only
- * each track's leader.
+ * Methods are called out by track in four quadrants (T2 upper left, T1 lower
+ * left, T4 upper right, T3 lower right), in one label column per side that
+ * clears every medallion on that side. A side's two quadrants meet at its
+ * rotate button. Each quadrant is headed by its track; within it each label
+ * sits level with its medallion where it can, joined to it by a leader.
+ * Narrow canvases call out only each track's leader, marked with its track
+ * instead of a heading.
  */
 function layoutCallouts(inputs: CalloutInput[], taken: Box[], { ux, uy, compact, s }: Units) {
   const margin = 14 * ux;
   const row = 22 * uy;
-  const bottom = H - (compact ? 14 : 58) * uy; // above the track legend
-  return [true, false].flatMap((left) => {
-    const side = inputs.filter((item) => item.left === left && (!compact || item.climber.rank === 1)).sort((a, b) => a.bead.y - b.bead.y);
+  const top = (compact ? 50 : 76) * uy + row / 2; // below the title and the zoom toggle
+  const bottom = H - (compact ? 14 : 58) * uy - row / 2; // above the track legend
+  const parting = ((compact ? 42 : 64) / 2) * uy + row / 2; // half the rotate button, between a side's quadrants
+  const heads: { prong: SnowProng; anchor: Vec; left: boolean; note: boolean }[] = [];
+  const callouts = [true, false].flatMap((left) => {
+    const side = inputs.filter((item) => QUADRANT[item.prong.track].left === left && (!compact || item.climber.rank === 1));
     if (!side.length) return [];
-    // characters at the label size, plus the track chip and the method mark
-    const width = (item: CalloutInput) => ((shortLabel(item.climber.label).length + 6) * (compact ? 7.4 : 7.9) + (compact ? 58 : 62)) * s * ux;
+    // characters at the label size, plus the method mark (and on narrow canvases the track chip); a leader's label is set bolder
+    const width = (item: CalloutInput) => ((shortLabel(item.climber.label).length + 6) * (compact ? 7.4 : 7.9) + (compact ? 58 : 31)) * (item.climber.rank === 1 ? 1.07 : 1) * s * ux;
     const widest = Math.max(...side.map(width));
-    // the column clears the outermost medallion on its side
+    // the column clears the outermost medallion on its side (every candidate's, so it holds still when a crowded quadrant drops some)
     const edge = left ? Math.min(...side.map((item) => item.bead.x - item.rim)) : Math.max(...side.map((item) => item.bead.x + item.rim));
     const column = left ? Math.max(edge - 30 * ux, margin + widest) : Math.min(edge + 30 * ux, W - margin - widest);
-    const boxAt = (y: number, w: number): Box => ({ x0: left ? column - w : column, x1: left ? column : column + w, y0: y - row / 2, y1: y + row / 2 });
-    // stack downward from each medallion's height, stepping past anything already placed …
-    let cursor = -Infinity;
-    const ys = side.map((item) => {
-      let y = Math.max(item.bead.y, cursor + row);
-      while (taken.some((other) => overlaps(boxAt(y, width(item)), other)) && y < H) y += row / 2;
-      cursor = y;
-      return y;
+    const boxAt = (y: number, w: number, x = column): Box => ({ x0: left ? x - w : x, x1: left ? x : x + w, y0: y - row / 2, y1: y + row / 2 });
+    const free = (box: Box) => !taken.some((other) => overlaps(box, other));
+    // a quadrant's heading rows (its track, then for real-robot values the note that they are not per capability) ride directly above its first label
+    const headsFor = (prong: SnowProng) => (compact ? [] : [`${prong.track} ${prong.title}`, ...(prong.real ? [QUADRANT_NOTE] : [])]).map((text, k, all) => {
+      const w = (text.length * (k ? 6.6 : 8.2) + 14) * s * ux;
+      return { note: k > 0, w, x: left ? Math.max(column, margin + w) : Math.min(column, W - margin - w), above: all.length - k };
     });
-    // … and if the column runs past the legend, re-stack it upward from there, keeping its order
-    let floor = bottom + row;
-    for (let i = ys.length - 1; i >= 0; i--) floor = ys[i] = Math.min(ys[i], floor - row);
-    return side.map((item, i) => {
+    type Head = ReturnType<typeof headsFor>[number];
+    /** Label heights for `items` between `ceiling` and `floor`, clear of everything placed, or null when they do not all fit. */
+    const fit = (items: CalloutInput[], rows: Head[], ceiling: number, floor: number) => {
+      const clear = (i: number, y: number) => free(boxAt(y, width(items[i]))) && (i > 0 || rows.every((head) => free(boxAt(y - head.above * row, head.w, head.x))));
+      // stack downward from each medallion's height, stepping past anything already placed …
+      let cursor = ceiling - row;
+      const ys = items.map((item, i) => {
+        let y = Math.max(item.bead.y, cursor + row);
+        while (!clear(i, y) && y <= floor) y += row / 2;
+        return (cursor = y);
+      });
+      if (ys[ys.length - 1] <= floor) return ys;
+      // … and if that runs past `floor`, re-stack it upward from there, keeping its order
+      let limit = floor + row;
+      for (let i = ys.length - 1; i >= 0; i--) {
+        let y = Math.min(ys[i], limit - row);
+        while (!clear(i, y) && y >= ceiling) y -= row / 2;
+        limit = ys[i] = y;
+      }
+      return ys[0] >= ceiling ? ys : null;
+    };
+    // a quadrant holds one track, listed by rank (ties and step-asides by height); one that cannot fit all its
+    // labels calls out its best ones (the panel and the tooltips list every method)
+    const placed = [true, false].map((upper) => {
+      let items = side.filter((item) => QUADRANT[item.prong.track].upper === upper)
+        .sort((a, b) => a.climber.rank - b.climber.rank || a.bead.y - b.bead.y);
+      if (!items.length) return { items, ys: [] as number[] };
+      const rows = headsFor(items[0].prong);
+      const ceiling = (upper ? top : H / 2 + parting) + rows.length * row;
+      const floor = upper ? H / 2 - parting : bottom;
+      let ys = fit(items, rows, ceiling, floor);
+      while (!ys && items.length > 1) ys = fit((items = items.slice(0, -1)), rows, ceiling, floor);
+      // a single label that still cannot clear everything keeps its place in the quadrant
+      const at = ys ?? [Math.min(Math.max(items[0].bead.y, ceiling), floor)];
+      for (const head of rows) {
+        const y = at[0] - head.above * row;
+        taken.push(boxAt(y, head.w, head.x));
+        heads.push({ prong: items[0].prong, anchor: { x: head.x, y }, left, note: head.note });
+      }
+      return { items, ys: at };
+    });
+    return placed.flatMap(({ items, ys }) => items.map((item, i) => {
       const y = ys[i];
       taken.push(boxAt(y, width(item)));
       const end = { x: column + (left ? 5 : -5) * ux, y };
@@ -348,8 +402,9 @@ function layoutCallouts(inputs: CalloutInput[], taken: Box[], { ux, uy, compact,
       const k = item.rim / (Math.hypot(dx, dy) || 1);
       const start = { x: item.bead.x + dx * k, y: item.bead.y + dy * k };
       return { key: spotKey(item.prong, item.climber), prong: item.prong, climber: item.climber, start, elbow, end, anchor: { x: column, y }, left };
-    });
+    }));
   });
+  return { callouts, heads };
 }
 
 /** Close-up of an arm: track chips at the routes' feet, contour values at the left end of each ring. */
@@ -366,7 +421,9 @@ function layoutArm(arm: SnowArm, toScreen: Screen, pixels: { w: number; h: numbe
   // contour values at the left end of each ring, at the ring's height
   const contours = u.compact ? [] : CONTOURS.map((level) => {
     const radius = contourRadius(level, PEAK);
-    return { level, at: toScreen(add(fork, polar(radius + 12, arm.angle + 86)), ridgeHeight(radius)) };
+    const at = toScreen(add(fork, polar(radius + 12, arm.angle + 86)), ridgeHeight(radius));
+    taken.push(contourBox(u, at));
+    return { level, at };
   });
   const inputs = arm.prongs.flatMap((prong) => prong.climbers.map((climber) => {
     const spot = arm.peakSpots.get(spotKey(prong, climber))!;
@@ -374,9 +431,9 @@ function layoutArm(arm: SnowArm, toScreen: Screen, pixels: { w: number; h: numbe
     const bead = toScreen(spot, z);
     // screen radius of the medallion (it faces the camera), so leaders start at its rim
     const rimAt = toScreen(spot, z + coinRadius(climber.rank) * PEAK.coinScale + 4);
-    return { prong, climber, bead, rim: Math.hypot(rimAt.x - bead.x, rimAt.y - bead.y), left: prong.offset > 0 };
+    return { prong, climber, bead, rim: Math.hypot(rimAt.x - bead.x, rimAt.y - bead.y) };
   }));
-  return { routes, contours, callouts: layoutCallouts(inputs, taken, u) };
+  return { routes, contours, ...layoutCallouts(inputs, taken, u) };
 }
 
 /** The opened centre: track chips where the streams fall from, contour values at the rings' front. */
@@ -389,14 +446,18 @@ function layoutColumn(overall: SnowArm, toColumn: Projector["column"], pixels: {
     taken.push(chipBox(u, at));
     return { prong, at };
   });
-  const contours = u.compact ? [] : [...CONTOURS, SNOW_SCALE].map((level) => ({ level, at: toColumn({ x: 0, y: columnHeight(level) }, -COLUMN.ring) }));
-  const inputs = overall.prongs.flatMap((prong, index) => prong.climbers.map((climber) => {
+  const contours = u.compact ? [] : [...CONTOURS, SNOW_SCALE].map((level) => {
+    const at = toColumn({ x: 0, y: columnHeight(level) }, -COLUMN.ring);
+    taken.push(contourBox(u, at, level === SNOW_SCALE ? 100 : 34));
+    return { level, at };
+  });
+  const inputs = overall.prongs.flatMap((prong) => prong.climbers.map((climber) => {
     const spot = overall.spots.get(spotKey(prong, climber))!;
     const bead = toColumn(spot);
     const rimAt = toColumn({ x: spot.x + COLUMN_COIN + 4, y: spot.y });
-    return { prong, climber, bead, rim: Math.abs(rimAt.x - bead.x), left: index < 2 };
+    return { prong, climber, bead, rim: Math.abs(rimAt.x - bead.x) };
   }));
-  return { routes, contours, callouts: layoutCallouts(inputs, taken, u) };
+  return { routes, contours, ...layoutCallouts(inputs, taken, u) };
 }
 
 /**
@@ -413,8 +474,8 @@ function layoutTips(arms: SnowArm[], toScreen: Screen, pixels: { w: number; h: n
     const length = Math.hypot(along.x - centre.x, along.y - centre.y) || 1;
     const dir = { x: (along.x - centre.x) / length, y: (along.y - centre.y) / length };
     const reach = Math.max(...outer.map((p) => (p.x - centre.x) * dir.x + (p.y - centre.y) * dir.y));
-    const w = (compact ? 32 : Math.max(arm.label.length * 8.4, 120) + 80) * ux;
-    const h = (compact ? 32 : 70) * uy;
+    const w = (compact ? 32 : arm.label.length * 8.4 + 80) * ux;
+    const h = (compact ? 32 : 58) * uy;
     const extent = Math.abs(dir.x) * (w / 2) + Math.abs(dir.y) * (h / 2) + 10 * Math.hypot(dir.x * ux, dir.y * uy);
     const at = { x: centre.x + dir.x * (reach + extent), y: centre.y + dir.y * (reach + extent) };
     // keep clear of the rotate buttons at the canvas edges

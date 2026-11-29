@@ -110,6 +110,7 @@ export function SnowCrystal3D({ arms, overall, focus, full, onReady, onSettle, o
       scene.environmentIntensity = 1;
 
       const camera = new THREE.PerspectiveCamera(30, W / H, 10, 20000);
+      let canvasWidth = W; // CSS pixels, set on resize
       const key = new THREE.DirectionalLight(0xffffff, 1.45);
       key.position.set(-520, 900, 1700);
       key.castShadow = true;
@@ -141,8 +142,9 @@ export function SnowCrystal3D({ arms, overall, focus, full, onReady, onSettle, o
         if (wholeView) return { angle, position: new THREE.Vector3(0, -720, 5380), look: new THREE.Vector3(0, 20, 0), up: Y, focus: index, mode: "whole" };
         // the column is seen from the side, with no arm straight in front of it
         if (index === columnIndex) return { angle: near(Math.PI / 6, previousAngle), position: new THREE.Vector3(0, -3250, 920), look: new THREE.Vector3(0, 0, 640), up: Z, focus: index, mode: "column" };
-        // a peak seen from the side, its ridges running down toward the camera; panned left a little, where two tracks of callouts sit
-        return { angle, position: new THREE.Vector3(-20, -2860, 740), look: new THREE.Vector3(-20, -960, 262), up: Z, focus: index, mode: "arm" };
+        // a peak seen from the side, its ridges running down toward the camera; set back so a track of callouts fits in each
+        // corner, and panned a little left, where the longer method names sit
+        return { angle, position: new THREE.Vector3(-70, -3240, 836), look: new THREE.Vector3(-70, -960, 262), up: Z, focus: index, mode: "arm" };
       };
       const startedAt = performance.now();
       let from = poseFor(target.current.focus, target.current.full, 0);
@@ -183,7 +185,11 @@ export function SnowCrystal3D({ arms, overall, focus, full, onReady, onSettle, o
         // poses are framed for 16:10; a narrower canvas backs the camera off, though not all the way,
         // since phones label less and the crystal should stay large
         const stretch = Math.max(1, W / H / camera.aspect) ** 0.55;
-        camera.position.copy(eye).sub(look).multiplyScalar(stretch).add(look);
+        // callouts keep their size in CSS pixels, so on a narrow (but not phone) canvas the side views
+        // back off a little more, leaving the label columns room beside the peak or the column
+        const room = canvasWidth >= 640 ? Math.min(1.45, Math.max(1, (0.45 * canvasWidth) / (canvasWidth - 470))) : 1;
+        const side = blend("arm") + column;
+        camera.position.copy(eye).sub(look).multiplyScalar(stretch * (1 + (room - 1) * side)).add(look);
         camera.up.copy(up);
         camera.lookAt(look);
         camera.updateMatrixWorld();
@@ -250,6 +256,7 @@ export function SnowCrystal3D({ arms, overall, focus, full, onReady, onSettle, o
       function resize() {
         const box = host!.getBoundingClientRect();
         renderer.setSize(box.width, box.height, false);
+        canvasWidth = box.width;
         camera.aspect = box.width / Math.max(box.height, 1);
         camera.updateProjectionMatrix();
         built.setPointScale(renderer.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan((camera.fov * Math.PI) / 360)), renderer.getPixelRatio());
@@ -700,7 +707,7 @@ function buildCrystal(THREE: typeof Three, mergeGeometries: Merge, arms: SnowArm
     keep(new THREE.MeshStandardMaterial({ color: TRACK_HEX[prong.track], roughness: 0.3, metalness: 0.2, emissive: TRACK_HEX[prong.track], emissiveIntensity: 0.12 }))]));
   // contour arcs around each peak at their score's height, one material per level so a pulse can run down them
   const arcSpan = (120 * Math.PI) / 180;
-  const peakArcSpan = (166 * Math.PI) / 180; // the raised routes reach ±64°
+  const peakArcSpan = (192 * Math.PI) / 180; // the raised routes reach 62° to one side and 88° to the other (PEAK)
   const contourMaterials = CONTOURS.map(() => keep(new THREE.MeshBasicMaterial({ color: 0x8b82c9, transparent: true, opacity: 0.32, depthWrite: false })));
   const armMeshes: Three.Mesh[][] = arms.map(() => []);
   /** One mesh per arm and material whose geometry morphs from flat (influence 0) to raised (influence 1). */
