@@ -6772,9 +6772,37 @@
      "n": 63
     }
    }
+  },
+  "forecastReading": {
+   "calls": 261,
+   "episodes": 104,
+   "rows": [
+    {
+     "forecast": "Success",
+     "n": 131,
+     "success": 117,
+     "risk": 2,
+     "other": 12
+    },
+    {
+     "forecast": "Risk",
+     "n": 57,
+     "success": 26,
+     "risk": 21,
+     "other": 10
+    },
+    {
+     "forecast": "Unclear",
+     "n": 73,
+     "success": 33,
+     "risk": 3,
+     "other": 37
+    }
+   ]
   }
  },
  "sources": {
+  "data/acwm_calls_20261113/paper_diagnostics.json": "c0b9fd992f0c906d0ded5b7f9025ad6c0eaf058741d461b8ff4a841ddd9febbd",
   "data/cross_track_20261115/summary.json": "e5caa35719858b304cb09602a4119a368e0f1e635473201a6d6511d447df5fc9",
   "data/policy_results_20261115/episodes.json": "0144b4d9cdafd6db06eaa19308e0aaf931918b8ac977a32becda1a0645f34fd5",
   "data/track_results_20261112/episodes.json": "360ffa7b6686bd6012227a09065a934a7c72fe08d04a24c7439cd3a3e888f016",

@@ -46,6 +46,8 @@ export const visualShift = {
 
 /** Finding 3: decision replay at the points where the original plan fails. */
 export const replay = findings.decisionReplay;
+/** Finding 4 (Sec. 5.5, Fig. 7): how the VLM reads reviewed forecasts, by what each forecast shows. */
+export const forecastReading = findings.forecastReading;
 export const answeringVsActing = findings.answeringVsActing;
 
 export const hybridRuns = hybrid.map((run) => ({ id: run.id, label: run.label, tsr: run.tsr, subtask: run.subtask }));

@@ -7,16 +7,18 @@
 import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  answeringVsActing, CONDITIONS, casesPerTask, demosPerTask, familyTsr, galleryTasks, hybridRuns, overviewStats,
+  answeringVsActing, CONDITIONS, casesPerTask, demosPerTask, familyTsr, forecastReading, galleryTasks, hybridRuns, overviewStats,
   overviewTags, replay, strengthRows, trackSizes, visualShift,
 } from "../data/overview";
 import { conditionMedia, figureMedia, taskMedia } from "../data/overview-media";
 import { tracks, type TrackId } from "../data/metric-plan";
 import type { ScenarioTag } from "../data/scenario-plan";
+import { FigureTour, type FigureRect, type FigureStep } from "./figure-tour";
 import { MethodMarquee } from "./method-marquee";
 import { CapabilityIcon, TrackIcon } from "./podium";
 
 
+const pct = (part: number, whole: number) => `${((100 * part) / whole).toFixed(1)}%`;
 const pp = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)} pp`;
 
 function Heading({ id, eyebrow, title, children }: { id: string; eyebrow: string; title: string; children?: ReactNode }) {
@@ -33,6 +35,13 @@ const QUESTION = [
   "how does it respond to changing conditions,",
   "and how are its components\u2019 outputs used during execution?",
 ];
+
+/** The three components the manuscript's introduction opens with (Sec. 1), in track colours. */
+const COMPONENTS = [
+  { track: "T1", name: "Vision-language models", role: "Vision-language reasoning" },
+  { track: "T2", name: "World models", role: "Action-outcome prediction" },
+  { track: "T3", name: "Robot policies", role: "Robot control" },
+] as const;
 
 /** Lights the question word by word as it scrolls up the screen. Rendered fully lit; stays lit under reduced motion. */
 function useScrollReveal<T extends HTMLElement>() {
@@ -100,19 +109,60 @@ const TOGETHER = [
 ] as const;
 const WIRE_COLORS = ["#4a56c0", "#7650b4", "#a94b9c"];
 
+// The control loop: three nodes on one ring (centre 210,150, radius 110), clockwise from the top.
+const LOOP_R = 110;
+const LOOP_NODES = [
+  { x: 210, y: 40, name: "VLM", sub: "reasons and plans", color: "#4a56c0" },
+  { x: 305, y: 205, name: "World model", sub: "predicts the outcome", color: "#7650b4" },
+  { x: 115, y: 205, name: "Policy", sub: "controls the robot", color: "#a94b9c" },
+];
+const LOOP_PATH = `M 210 ${150 - LOOP_R} A ${LOOP_R} ${LOOP_R} 0 1 1 209.99 ${150 - LOOP_R}`;
+
+function ControlLoop() {
+  return <figure className="loopDiagram">
+    <svg viewBox="0 0 420 262" role="img" aria-label="Vision-language model, world model and policy connected in one control loop">
+      <defs>
+        <linearGradient id="loopGradient" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#4a56c0"/><stop offset=".5" stopColor="#7650b4"/><stop offset="1" stopColor="#e07d73"/>
+        </linearGradient>
+      </defs>
+      <circle className="loopRing" cx="210" cy="150" r={LOOP_R}/>
+      <path className="loopFlow" d={LOOP_PATH}/>
+      <circle className="loopBead" r="6">
+        <animateMotion dur="4.8s" repeatCount="indefinite" path={LOOP_PATH}/>
+      </circle>
+      <text className="loopCenter" x="210" y="146">One</text>
+      <text className="loopCenter" x="210" y="166">control loop</text>
+      {LOOP_NODES.map((node) => <g key={node.name} className="loopNode" style={{ ["--node" as string]: node.color }}>
+        <rect x={node.x - 78} y={node.y - 29} width="156" height="58" rx="16"/>
+        <text x={node.x} y={node.y - 4}>{node.name}</text>
+        <text className="sub" x={node.x} y={node.y + 16}>{node.sub}</text>
+      </g>)}
+    </svg>
+    <figcaption>These components can work together in a single control loop.</figcaption>
+  </figure>;
+}
+
 export function OverviewQuestion() {
   const question = useScrollReveal<HTMLHeadingElement>();
+  const loop = useInView<HTMLDivElement>();
   const compare = useInView<HTMLDivElement>();
   const answers = useInView<HTMLOListElement>();
   return <section className="storySection storyQuestion" aria-labelledby="story-question-title">
-    <p className="eyebrow">Why RoboExam</p>
-    <h2 id="story-question-title" ref={question} className="whyQuestion">
-      {QUESTION.map((clause, index) => <span key={clause} className="whyClause">
-        {clause.split(" ").map((word, w) => <span key={w} data-word="">{word} </span>)}
-        <sup className={`whyMark whyMark${index + 1}`} aria-hidden="true">{index + 1}</sup>{" "}
-      </span>)}
-    </h2>
+    <div className="storyHead">
+      <p className="eyebrow">Why RoboExam</p>
+      <h2 id="story-question-title">Three components are shaping robotic agents.</h2>
+      <p className="storyLede">Robotic agents increasingly combine vision-language reasoning, action-outcome prediction and robot control, and they do so in different ways. Gemini Robotics 1.5 uses a VLM to orchestrate a vision-language-action model; World Action Planner combines VLM action proposals with world-model rollouts.</p>
+    </div>
 
+    <div className="introLoop" ref={loop}>
+      <ul className="componentCards" aria-label="The three components">
+        {COMPONENTS.map((item) => <li key={item.name}><TrackIcon track={item.track} size={44}/><b>{item.name}</b><span>{item.role}</span></li>)}
+      </ul>
+      <ControlLoop/>
+    </div>
+
+    <p className="introThen">Yet these components are evaluated separately.</p>
     <div className="whyCompare" ref={compare}>
       <article className="whyPanel whyApart">
         <div className="whyPanelHead"><span className="whyTag">Today</span><h3>Evaluated apart</h3></div>
@@ -148,22 +198,30 @@ export function OverviewQuestion() {
       </article>
     </div>
 
+    <p className="whyQuestionLead">Which leaves three questions</p>
+    <h3 ref={question} className="whyQuestion">
+      {QUESTION.map((clause, index) => <span key={clause} className="whyClause">
+        {clause.split(" ").map((word, w) => <span key={w} data-word="">{word} </span>)}
+        <sup className={`whyMark whyMark${index + 1}`} aria-hidden="true">{index + 1}</sup>{" "}
+      </span>)}
+    </h3>
+
     <ol className="whyAnswers" ref={answers} aria-label="How RoboExam answers each part">
       <li><button type="button" onClick={() => jumpTo(".storyBenchmark .tagFilter")}>
         <span className="whyMark whyMark1" aria-hidden="true">1</span>
-        <h3>Where does each system excel?</h3>
+        <h4>Where does each system excel?</h4>
         <p>Six task requirements organize every result.</p>
         <span className="whyVisual whyCaps">{overviewTags.map((tag) => <i key={tag.id} title={tag.label}><CapabilityIcon tag={tag.id} size={34}/></i>)}</span>
       </button></li>
       <li><button type="button" onClick={() => jumpTo(".conditionBlock")}>
         <span className="whyMark whyMark2" aria-hidden="true">2</span>
-        <h3>How does it respond to changing conditions?</h3>
+        <h4>How does it respond to changing conditions?</h4>
         <p>Every task runs under the same five conditions.</p>
         <span className="whyVisual whyConditions">{CONDITIONS.map((condition) => <i key={condition.id} title={condition.rule}>{condition.id === "ID" ? "ID" : condition.label.replace(" OOD", "").replace("Failure recovery", "Recovery")}</i>)}</span>
       </button></li>
       <li><button type="button" onClick={() => jumpTo("#story-hybrid-title")}>
         <span className="whyMark whyMark3" aria-hidden="true">3</span>
-        <h3>How are its components’ outputs used?</h3>
+        <h4>How are its components’ outputs used?</h4>
         <p>A hybrid agent and decision replay link each forecast to what the agent does next.</p>
         <span className="whyVisual whySteps">{["Forecast", "Interpretation", "Action", "Outcome"].map((step) => <i key={step}>{step}</i>)}</span>
       </button></li>
@@ -210,6 +268,50 @@ function TaskTile({ task, dimmed, onOpen }: { task: (typeof galleryTasks)[number
   </li>;
 }
 
+/** A module box in a figure's pixels, as fractions of the whole figure. */
+const box = (figure: { width: number; height: number }, x0: number, y0: number, x1: number, y1: number): FigureRect =>
+  ({ x: x0 / figure.width, y: y0 / figure.height, w: (x1 - x0) / figure.width, h: (y1 - y0) / figure.height });
+// Module boxes measured on the 2880-px renders of the manuscript's figures (Fig. 2: 2880×1195, Fig. 4: 2880×1320).
+const TRACKS_FIGURE = { width: 2880, height: 1195 };
+const HYBRID_FIGURE = { width: 2880, height: 1320 };
+
+/** Figure 2, module by module; copy follows the figure caption and Sec. 3 of the manuscript. */
+function trackSteps(onTrack: (track: TrackId) => void): FigureStep[] {
+  return [
+    { id: "fig2-case", label: "Shared case", title: "One shared case",
+      body: "Every track starts from the same case: the same scene, initial state and instruction. T1–T3 evaluate every model on the same 600 simulation cases, built from the same source episodes and initialization files.",
+      rect: box(TRACKS_FIGURE, 20, 52, 724, 468) },
+    { id: "fig2-t1", badge: "T1", label: "VLM agents", title: "VLM agents act through a shared harness",
+      body: "A VLM drives the robot through a fixed tool harness with observations, instructions and execution feedback. Initial and process VQA probe it in separate contexts; their answers never return to control.",
+      rect: box(TRACKS_FIGURE, 782, 52, 2854, 420), action: { label: "T1 leaderboard", onClick: () => onTrack("T1") } },
+    { id: "fig2-t2", badge: "T2", label: "ACWMs", title: "ACWMs predict video for fixed actions",
+      body: "Given the initial observation and a fixed action sequence, an ACWM predicts video, which is compared with the simulator's reference under the same actions.",
+      rect: box(TRACKS_FIGURE, 782, 424, 2854, 794), action: { label: "T2 leaderboard", onClick: () => onTrack("T2") } },
+    { id: "fig2-t34", badge: "T3 / T4", label: "Robot policies", title: "Policies act in simulation and on real robots",
+      body: "Policies generate action chunks from updated observations in one observation–action–feedback loop, in Isaac Sim (T3) or on real robots (T4), and report TSR and Subtask.",
+      rect: box(TRACKS_FIGURE, 782, 798, 2854, 1168), action: { label: "T3 leaderboard", onClick: () => onTrack("T3") } },
+    { id: "fig2-metrics", label: "Track metrics", title: "Shared tasks, track-specific metrics",
+      body: "The tracks share task and condition definitions but keep their own inputs and metrics: initial VQA, process QA and execution for T1; frames, features and end-effector error for T2; outcomes, events and end-effector travel for T3.",
+      rect: box(TRACKS_FIGURE, 20, 482, 724, 1168) },
+  ];
+}
+
+/** Figure 4, module by module; copy follows the figure caption and Sec. 4 of the manuscript. */
+const HYBRID_STEPS: FigureStep[] = [
+  { id: "fig4-agent", badge: "a", label: "The hybrid agent", title: "Forecast before acting",
+    body: "At each step the VLM writes robot-control code. Before executing, it can ask an ACWM to preview the planned action as synthetic video, then keep or revise the plan; the skill controller executes it and returns feedback.",
+    rect: box(HYBRID_FIGURE, 26, 26, 754, 1304) },
+  { id: "fig4-calls", badge: "1", label: "Calls in rollouts", title: "Every forecast call is recorded",
+    body: "Pins mark where the agent called ACWM A during its rollouts. Each call links the candidate plan, the delivered frames, the VLM's reading, the executed actions and the outcome.",
+    rect: box(HYBRID_FIGURE, 802, 126, 1494, 1228) },
+  { id: "fig4-key", badge: "2", label: "Key actions", title: "Snapshots at key actions",
+    body: "A recorded call binds a restorable snapshot to its plan at a key action, such as move → align, where the simulator's ground-truth future fails.",
+    rect: box(HYBRID_FIGURE, 1508, 126, 1878, 1228) },
+  { id: "fig4-compare", badge: "3", label: "GT vs. ACWMs", title: "Same action, different futures",
+    body: "From the same snapshot and plan, predicted futures are compared with the simulator's ground truth: here ACWM A shows an overfitting success, ACWM B frame collapse, and ACWM C a faithful failure.",
+    rect: box(HYBRID_FIGURE, 1892, 126, 2830, 1228) },
+];
+
 export function OverviewBenchmark({ onTrack, onOpenTask }: { onTrack: (track: TrackId) => void; onOpenTask: (taskId: string) => void }) {
   const [tag, setTag] = useState<ScenarioTag | null>(null);
   const gallery = useGalleryPlayback();
@@ -250,10 +352,9 @@ export function OverviewBenchmark({ onTrack, onOpenTask }: { onTrack: (track: Tr
       <p className="figureNote">Top: Store tools in simulation. Bottom: towel folding on the real robot. Frames from Figure 3 of the paper.</p>
     </div>
 
-    <figure className="paperFigure">
-      <div className="figureScroll"><img src={figure.image} width={figure.width} height={figure.height} alt="Figure 2 of the paper: one shared case evaluated by the four tracks" loading="lazy"/></div>
-      <figcaption>One shared case, four ways to evaluate it (Figure 2). T1 runs VLM agents through a robot-control harness with separate VQA probes, T2 predicts video for fixed actions, and T3 and T4 deploy policies in simulation and on a real robot.</figcaption>
-    </figure>
+    <FigureTour image={figure.image} width={figure.width} height={figure.height} label="How the four tracks evaluate one case" title="One case, four ways to evaluate it"
+      alt="Figure 2 of the paper: one shared case evaluated by the four tracks" steps={trackSteps(onTrack)}
+      caption="Figure 2 of the paper, one module at a time. Pick a step or click a module; the highlighted track opens its leaderboard."/>
     <nav className="trackLinks" aria-label="Open a track leaderboard">
       {tracks.map((track) => <button type="button" key={track.id} onClick={() => onTrack(track.id)}>
         <TrackIcon track={track.id} size={34}/>
@@ -272,10 +373,9 @@ export function OverviewHybrid() {
     <Heading id="story-hybrid-title" eyebrow="A hybrid agent" title="Does seeing the future help a robot act?">
       We added an optional world-model forecast to PyRUA-Lean, a VLM-driven robot-control agent running DeepSeek-V4.1 Flash. Before it acts, the agent can preview a candidate plan as LingBot-VA video, then keep or revise the plan.
     </Heading>
-    <figure className="paperFigure">
-      <div className="figureScroll"><img src={figure.image} width={figure.width} height={figure.height} alt="Figure 4 of the paper: the hybrid agent's pipeline and forecast comparison" loading="lazy"/></div>
-      <figcaption>The agent loop and how forecasts are compared with ground truth under the same actions (Figure 4).</figcaption>
-    </figure>
+    <FigureTour image={figure.image} width={figure.width} height={figure.height} label="The hybrid agent and forecast comparison"
+      alt="Figure 4 of the paper: the hybrid agent's pipeline and forecast comparison" steps={HYBRID_STEPS}
+      caption="Figure 4 of the paper, one module at a time. The examples illustrate forecast differences; matched decision replay is reported below."/>
     {direct && forecast && <div className="hybridNumbers">
       <div><span>Without forecasting</span><b>{`${direct.tsr.toFixed(1)}%`}</b><small>{`TSR · Subtask ${direct.subtask.toFixed(1)}`}</small></div>
       <div><span>With forecasting</span><b>{`${forecast.tsr.toFixed(1)}%`}</b><small>{`TSR · Subtask ${forecast.subtask.toFixed(1)}`}</small></div>
@@ -288,9 +388,10 @@ export function OverviewFindings() {
   const maxGap = Math.max(...strengthRows.map((row) => Math.abs(row.gapPp)));
   const maxDrop = Math.max(...visualShift.rows.map((row) => Math.abs(row.pp)));
   const { repairs } = replay;
+  const riskRow = forecastReading.rows.find((row) => row.forecast === "Risk") ?? forecastReading.rows[0];
   return <section className="storySection storyFindings" aria-labelledby="story-findings-title">
     <Heading id="story-findings-title" eyebrow="Findings" title="What the shared tasks show."/>
-    <div className="findingsGrid">
+    <div className="findingsGrid four">
       <article className="findingCard">
         <h3>Similar averages, opposite strengths</h3>
         <p className="findingLead">{`VLM agents average ${familyTsr.T1.toFixed(1)}% TSR and policies ${familyTsr.T3.toFixed(1)}%, yet each wins different tasks.`}</p>
@@ -339,6 +440,24 @@ export function OverviewFindings() {
         </ul>
         </div>
         <p className="findingFoot">{`A repair exists at ${repairs.repairablePoints} of the ${repairs.unsolvedFailedPoints} points nothing solved, yet fresh runs find it ${repairs.blank.successes} of ${repairs.blank.n} times without video and ${repairs.gt.successes} of ${repairs.gt.n} with ground truth.`}</p>
+      </article>
+
+      <article className="findingCard">
+        <h3>The agent misses most risks its forecasts show</h3>
+        <p className="findingLead">{`Of ${forecastReading.calls} reviewed forecasting calls, ${riskRow.n} forecasts show risk. The VLM reads ${riskRow.risk} of them as risk (${pct(riskRow.risk, riskRow.n)}) and ${riskRow.success} as success (${pct(riskRow.success, riskRow.n)}).`}</p>
+        <div className="findingBody">
+        <ul className="readingBars" aria-label="How the VLM reads each forecast, by what the forecast shows">
+          {forecastReading.rows.map((row) => <li key={row.forecast} className={row.forecast === "Risk" ? "emphasis" : ""}
+            title={`Forecast shows ${row.forecast.toLowerCase()} (${row.n} calls): read as success ${row.success}, as risk ${row.risk}, other ${row.other}`}>
+            <span className="barLabel"><span>{`Forecast shows ${row.forecast.toLowerCase()}`}</span><b>{row.n}</b></span>
+            <span className="readingTrack">
+              {(["success", "risk", "other"] as const).map((key) => row[key] > 0 && <i key={key} className={key} style={{ width: `${(row[key] / row.n) * 100}%` }}>{row[key] / row.n >= 0.12 ? pct(row[key], row.n) : ""}</i>)}
+            </span>
+          </li>)}
+        </ul>
+        <div className="readingLegend" aria-hidden="true"><span>VLM reads it as</span><span><i className="swatch success"/>Success</span><span><i className="swatch risk"/>Risk</span><span><i className="swatch other"/>Other</span></div>
+        </div>
+        <p className="findingFoot">Forecast labels come from an AI-assisted review checked by two human reviewers on a stratified sample (Figure 7).</p>
       </article>
     </div>
     <p className="findingNote">{`Answering is not acting: T1 agents score ${answeringVsActing.vqa[0].toFixed(0)}–${answeringVsActing.vqa[1].toFixed(0)}% on VQA but complete only ${answeringVsActing.tsr[0].toFixed(0)}–${answeringVsActing.tsr[1].toFixed(0)}% of tasks.`}</p>

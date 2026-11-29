@@ -59,6 +59,11 @@ export type PaperFindings = {
     rows: { forecast: string; all: number; planSucceeds: number; planFails: number }[];
     repairs: { unsolvedFailedPoints: number; repairablePoints: number; blank: Count; gt: Count };
   };
+  /** Sec. 5.5 / Fig. 7: reviewed forecasting calls, by what the forecast shows (rows) and how the VLM reads it. */
+  forecastReading: {
+    calls: number; episodes: number;
+    rows: { forecast: "Success" | "Risk" | "Unclear"; n: number; success: number; risk: number; other: number }[];
+  };
 };
 
 export type PaperResults = {

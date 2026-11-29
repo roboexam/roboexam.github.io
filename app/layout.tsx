@@ -23,6 +23,7 @@ import "./t1-benchmark.css";
 import "./t1-unibench.css";
 import "./dataset-hub.css";
 import "./brand.css";
+import "./figure-tour.css";
 import "./board.css";
 import "./snowflake.css";
 import "./fx.css";

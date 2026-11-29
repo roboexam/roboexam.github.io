@@ -64,8 +64,8 @@ test("renders the dashboard introduction without login", async () => {
   assert.doesNotMatch(html, /阿西莫夫|我，机器人/);
   // the Correlation page was removed from the public dashboard
   assert.doesNotMatch(html, />Correlation</);
-  // the Overview follows the manuscript: question → benchmark → hybrid agent → findings → explore
-  const order = ["Where does each system excel", "24 tasks, five conditions, four tracks.", "Does seeing the future help a robot act?", "What the shared tasks show.", "Every result in the paper, on the leaderboard."].map((label) => html.indexOf(label));
+  // the Overview follows the demo video: components → question → benchmark → hybrid agent → findings → real robots → explore
+  const order = ["Three components are shaping robotic agents.", "Where does each system excel", "24 tasks, five conditions, four tracks.", "Does seeing the future help a robot act?", "What the shared tasks show.", "id=\"home-demos-title\"", "Every result in the paper, on the leaderboard."].map((label) => html.indexOf(label));
   assert.ok(order.every((index, i) => index > 0 && (i === 0 || index > order[i - 1])), `section order ${order}`);
   // track names follow the manuscript (abstract, Sec. 3.2)
   for (const title of ["VLM agents", "ACWMs", "Robot policies", "Real-robot deployment"]) assert.match(html, new RegExp(title));
@@ -82,6 +82,9 @@ test("renders the dashboard introduction without login", async () => {
   assert.match(html, /Similar averages, opposite strengths/);
   assert.match(html, /Visual change hurts most/);
   assert.match(html, /Seeing the true future rarely fixes a failed plan/);
+  assert.match(html, /The agent misses most risks its forecasts show/);
+  // Figures 2 and 4 are read one module at a time
+  assert.equal((html.match(/class="figureTour/g) ?? []).length, 2);
   assert.match(html, /Leaderboards/);
   assert.doesNotMatch(html, /当前 baseline 训练与测评计划|RUN REGISTRY/);
   assert.doesNotMatch(html, /拟之而后言|识其境，推其变，成其事，应万变|Where Physical AI|纸上得来终觉浅|Lu You|Reason from observations|Perceive and reason without acting|Fire tests gold|Seneca|Toward human-level Physical AI|One robot|Build history|From profile to evidence|Read abilities first|reducing embodied intelligence to a single success rate|Capability × interface × regime|One syllabus\. Four exams|UniEmbodied-Bench|Unified Embodied Evaluation|Research preview|ICLR 2027/);

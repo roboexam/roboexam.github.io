@@ -354,7 +354,7 @@ body { font-feature-settings: "cv11", "ss01", "ss03"; -webkit-font-smoothing: an
 .whyAnswers li:nth-child(3) button { --mark: var(--re-coral); }
 .whyAnswers button:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--mark) 30%, #fff); box-shadow: 0 24px 48px -32px var(--mark); }
 .whyAnswers .whyMark { width: 36px; height: 36px; margin: 0 0 4px; font-size: 16px; vertical-align: 0; }
-.whyAnswers h3 { margin: 0; color: var(--re-ink); font-size: calc(21px * var(--type-scale, 1)); font-weight: 680; line-height: 1.25; letter-spacing: -.025em; }
+.whyAnswers h4 { margin: 0; color: var(--re-ink); font-size: calc(21px * var(--type-scale, 1)); font-weight: 680; line-height: 1.25; letter-spacing: -.025em; }
 .whyAnswers p { margin: 0; color: var(--re-copy); font-size: calc(18px * var(--type-scale, 1)); line-height: 1.5; }
 .whyVisual { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .whyCaps i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px #ebe9f3; }

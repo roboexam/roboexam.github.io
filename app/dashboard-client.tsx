@@ -62,14 +62,14 @@ export default function DashboardClient({ initialPage = 'Overview', initialTrack
     <main id="main-content" className="researchMain">
       {page === 'Overview' && <>
         <HeroStage onLeaderboards={nextTrack => navigate('Leaderboards', nextTrack)} onDatasets={() => navigate('Datasets')}/>
-        {/* the manuscript's order: why RoboExam → benchmark → hybrid agent → findings → explore */}
+        {/* the demo video's order: why RoboExam → benchmark → hybrid agent → findings → real robots → explore */}
         <div className="content researchOverview">
           <OverviewQuestion/>
           <OverviewBenchmark onTrack={nextTrack => navigate('Leaderboards', nextTrack)} onOpenTask={task => openDataset({ task })}/>
           <OverviewHybrid/>
           <OverviewFindings/>
-          <OverviewExplore onLeaderboards={() => navigate('Leaderboards')} onDatasets={() => navigate('Datasets')}/>
           <HomeDemos onOpenClip={hint => openDataset(hint ? { source: 'real', dataset: hint } : { source: 'real' })}/>
+          <OverviewExplore onLeaderboards={() => navigate('Leaderboards')} onDatasets={() => navigate('Datasets')}/>
         </div>
       </>}
       {page === 'Leaderboards' && <LeaderboardView key={track} initialTrack={track} onMetric={setDetail}/>}

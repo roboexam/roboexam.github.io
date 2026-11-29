@@ -360,6 +360,20 @@ def main():
     repair = re.search(r"At the (\d+) failed-plan points with no success under any of the six conditions, .*? finds executable repairs at (\d+) points", prose)
     repair_runs = re.search(r"yield (\d+)/(\d+) successes with Blank and (\d+)/(\d+) with GT", prose)
     assert repair and repair_runs, "repairability sentence changed"
+
+    # Sec. 5.5 / Fig. 7: how the VLM reads each reviewed forecast, by what the forecast shows.
+    diag = json.loads(read("data/acwm_calls_20261113/paper_diagnostics.json"))
+    assert diag["visual_rows"] == ["positive", "negative", "unclear"], diag["visual_rows"]
+    assert diag["reading_columns"][:2] == ["success", "risk"], diag["reading_columns"]
+    reading = [{"forecast": {"positive": "Success", "negative": "Risk", "unclear": "Unclear"}[label],
+                "n": sum(row), "success": row[0], "risk": row[1], "other": sum(row[2:])}
+               for label, row in zip(diag["visual_rows"], diag["visual_reading_counts"])]
+    assert sum(row["n"] for row in reading) == diag["calls"], reading
+    risk_row = reading[1]
+    assert f"We review {diag['calls']} forecasting calls from {diag['episodes']} episodes" in prose
+    assert (f"Among {risk_row['n']} forecasts labeled as showing risk, the VLM reads {risk_row['risk']} as risk "
+            f"({100 * risk_row['risk'] / risk_row['n']:.1f}\\%) and {risk_row['success']} as success "
+            f"({100 * risk_row['success'] / risk_row['n']:.1f}\\%") in prose, risk_row
     findings = {
         "taskStrengths": {"familyTsr": family_tsr, "tasks": task_strengths},
         "conditionShifts": {"bySetting": shifts, "hybridVisualDropPp": hybrid_v},
@@ -370,6 +384,7 @@ def main():
                         "blank": {"successes": int(repair_runs[1]), "n": int(repair_runs[2])},
                         "gt": {"successes": int(repair_runs[3]), "n": int(repair_runs[4])}},
         },
+        "forecastReading": {"calls": diag["calls"], "episodes": diag["episodes"], "rows": reading},
     }
 
     head = subprocess.run(["git", "-C", str(paper), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
