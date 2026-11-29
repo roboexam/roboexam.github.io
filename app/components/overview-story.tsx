@@ -131,8 +131,8 @@ function ControlLoop() {
       <circle className="loopBead" r="6">
         <animateMotion dur="4.8s" repeatCount="indefinite" path={LOOP_PATH}/>
       </circle>
-      <text className="loopCenter" x="210" y="146">One</text>
-      <text className="loopCenter" x="210" y="166">control loop</text>
+      <text className="loopCenter" x="210" y="124">One</text>
+      <text className="loopCenter" x="210" y="145">control loop</text>
       {LOOP_NODES.map((node) => <g key={node.name} className="loopNode" style={{ ["--node" as string]: node.color }}>
         <rect x={node.x - 78} y={node.y - 29} width="156" height="58" rx="16"/>
         <text x={node.x} y={node.y - 4}>{node.name}</text>
