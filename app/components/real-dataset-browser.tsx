@@ -19,6 +19,7 @@ import { CapabilityIcon } from "./podium";
 import { TaskDesignDrawer } from "./task-design-drawer";
 import { noteHeading, taskDesignFor, type ConditionId } from "../data/task-design";
 import { dataUrl, mediaUrl, say, STATIC_SITE } from "../static-site";
+import { cameraLabel, episodeLabel, realDatasetLabel, shortInstruction, type RealDatasetLabel } from "../data/real-dataset-labels";
 
 type DatasetEntries = { dataset: RealDatasetSummary; version: string; episodes: RealEpisodeEntry[] };
 type BrowserMode = "real" | "simulation";
@@ -143,10 +144,10 @@ function EpisodePlayer({ episode, title, autoPlay = false }: { episode: RealData
         <div className="realCameraGrid">{media.map(view =>
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- a mouse shortcut; the Play button is the keyboard control
           <figure key={view.id} onClick={() => { if (canPlay) void toggle(); }}>
-          <figcaption><Camera size={15}/>{view.label}</figcaption>
+          <figcaption><Camera size={15}/>{STATIC_SITE ? cameraLabel(view) : view.label}</figcaption>
           <video key={`${view.id}:${quality}`} ref={node => { videos.current[view.id] = node; }}
             src={(view.id === master?.id || loadSecondary) && source(view) ? `${source(view)}#t=${start(view)},${end(view)}` : undefined}
-            preload={view.id === master?.id || loadSecondary ? "auto" : "none"} muted playsInline aria-label={`${title} · ${view.label}`}
+            preload={view.id === master?.id || loadSecondary ? "auto" : "none"} muted playsInline aria-label={`${title} · ${STATIC_SITE ? cameraLabel(view) : view.label}`}
             onLoadedMetadata={() => {
               const video = videos.current[view.id];
               if (video) { video.currentTime = start(view) + Math.min(time, duration); video.playbackRate = rate; }
@@ -181,7 +182,7 @@ function EpisodePlayer({ episode, title, autoPlay = false }: { episode: RealData
   </div>;
 }
 
-function Episode({ id, dataset, apiPrefix, autoPlay = false }: { id: string; dataset: RealDatasetSummary; apiPrefix: string; autoPlay?: boolean }) {
+function Episode({ id, dataset, apiPrefix, label = null, autoPlay = false }: { id: string; dataset: RealDatasetSummary; apiPrefix: string; label?: RealDatasetLabel | null; autoPlay?: boolean }) {
   const [episode, setEpisode] = useState<RealDatasetEpisode | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -195,9 +196,15 @@ function Episode({ id, dataset, apiPrefix, autoPlay = false }: { id: string; dat
   if (error) return <p className="reviewError" role="alert">{error}</p>;
   if (!episode) return <p className="reviewLoading">{say("Loading the episode…", "正在读取样本与相机…")}</p>;
   return <article className="realEpisode">
-    <div className="episodeInstruction"><span>{say("Instruction", "Instruction · 任务指令")}</span><p className="reviewInstruction">{episode.instruction || say("No instruction recorded", "未记录任务指令")}</p></div>
-    <EpisodePlayer key={`${dataset.id}:${episode.id}:${episode.metadataSha256}`} episode={episode} title={`${dataset.name} ${episode.name}`} autoPlay={autoPlay}/>
-    <div className="realEpisodeFacts"><span>{episode.frames.toLocaleString()} {say("frames", "帧")}</span><span>{secondsLabel(episode.durationSeconds)}</span><span>{dataset.fps} FPS</span><span>{episode.media.length} {say("cameras", "路相机")}</span></div>
+    <div className="episodeInstruction"><span>{say("Instruction", "Instruction · 任务指令")}</span><p className="reviewInstruction">{episode.instruction ? (label ? shortInstruction(label.code, episode.instruction) : episode.instruction) : say("No instruction recorded", "未记录任务指令")}</p></div>
+    <EpisodePlayer key={`${dataset.id}:${episode.id}:${episode.metadataSha256}`} episode={episode} title={label ? `${label.sidebar} · ${label.platform} · ${episodeLabel(episode)}` : `${dataset.name} ${episode.name}`} autoPlay={autoPlay}/>
+    <div className="realEpisodeFacts"><span>{episode.frames.toLocaleString()} {say("frames", "帧")}</span><span>{secondsLabel(episode.durationSeconds)}</span><span>{dataset.fps} FPS</span><span>{episode.media.length} {say("views", "路相机")}</span></div>
+    {label && <details className="rawReviewDetails realEpisodeDetails"><summary>Details</summary><dl>
+      <dt>Dataset</dt><dd>{dataset.name}</dd>
+      <dt>Instruction</dt><dd>{episode.instruction || "Not recorded"}</dd>
+      <dt>Episode</dt><dd>{episode.name}</dd>
+      <dt>Format</dt><dd>{dataset.format}</dd>
+    </dl></details>}
     {!!episode.warnings.length && <ul className="rawReviewWarnings">{episode.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
     {!STATIC_SITE && <details className="rawReviewDetails"><summary>样本与来源身份</summary><dl><dt>Dataset / schema</dt><dd>{dataset.id} · roboexam.{apiPrefix === "simulation-datasets" ? "simulation" : "real"}-datasets.v1</dd><dt>原始 episode</dt><dd>{episode.originalEpisodeId ?? "未记录"}</dd><dt>元数据 SHA-256</dt><dd>{episode.metadataSha256}</dd><dt>Camera views</dt><dd>{episode.media.map(view => `${view.label} (${view.id})`).join(" · ") || "未提供"}</dd></dl></details>}
   </article>;
@@ -250,6 +257,8 @@ function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, auto
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const simulationTaskId = simulation?.task.id ?? "";
+  // the public site names real-robot datasets by task, scene and platform; the raw name moves to Details
+  const label = STATIC_SITE && mode === "real" ? realDatasetLabel(dataset) : null;
   useEffect(() => {
     const controller = new AbortController();
     const task = simulationTaskId ? `&task=${encodeURIComponent(simulationTaskId)}` : "";
@@ -260,7 +269,7 @@ function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, auto
     return () => controller.abort();
   }, [apiPrefix, dataset.id, revision, simulationTaskId]);
   if (error) return <p className="reviewError" role="alert">{error}</p>;
-  const episodes = data?.episodes.filter(row => `${row.name} ${row.instruction} ${row.originalEpisodeId ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
+  const episodes = data?.episodes.filter(row => `${row.name} ${STATIC_SITE ? episodeLabel(row) : ""} ${row.instruction} ${row.originalEpisodeId ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) ?? [];
   const episode = episodes.find(row => row.id === selectedId) ?? episodes[0];
   const index = episode ? episodes.indexOf(episode) : -1;
   const split = simulation ? splitDefinition(simulation.split.id) : null;
@@ -270,8 +279,8 @@ function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, auto
   // the public snapshot leaves some groups without a sample episode: no search, no empty player
   const noPublicSample = STATIC_SITE && !!data && !data.episodes.length;
   return <section className="rawReviewPanel realDatasetPanel" aria-label={mode === "simulation" ? say("Simulation episodes", "Simulation 样本浏览") : say("Real-robot episodes", "Real & Ego 样本浏览")}>
-    <div className="rawReviewHeading"><h3>{simulation?.task.name ?? dataset.name}</h3><span>{split ? (STATIC_SITE ? split.label : `${split.label} · ${split.detail}`) : dataset.kind === "ego" ? "Ego" : "Real robot"}{STATIC_SITE ? "" : ` · ${dataset.format}`}</span></div>
-    {STATIC_SITE ? <div className="realDatasetFacts"><span>{visibleEpisodes.toLocaleString()} episodes</span>{data && <span>{noPublicSample ? "No public sample yet" : `${data.episodes.length} online ${data.episodes.length === 1 ? "sample" : "samples"}`}</span>}<span>{dataset.cameras.length} cameras · {dataset.fps} fps</span></div>
+    <div className="rawReviewHeading">{label ? <div className="realDatasetTitle"><h3>{label.task}</h3><span className="realDatasetChips"><b>{label.scene}</b><b>{label.platform}</b></span></div> : <h3>{simulation?.task.name ?? dataset.name}</h3>}<span>{split ? (STATIC_SITE ? split.label : `${split.label} · ${split.detail}`) : dataset.kind === "ego" ? "Ego" : "Real robot"}{STATIC_SITE ? "" : ` · ${dataset.format}`}</span></div>
+    {STATIC_SITE ? <div className="realDatasetFacts"><span>{visibleEpisodes.toLocaleString()} episodes</span>{data && <span>{noPublicSample ? "No public preview yet" : `${data.episodes.length} ${data.episodes.length === 1 ? "preview" : "previews"}`}</span>}<span>{dataset.cameras.length} views</span><span>{dataset.fps} fps</span></div>
     : <div className="realDatasetFacts"><span>{mode === "simulation" ? `Robot: ${dataset.robotType || "未记录"}` : `Robot / device: ${dataset.robotType || "未记录"}`}</span>{mode === "real" && <span>{dataset.taskCount.toLocaleString()} 个任务</span>}<span>{visibleEpisodes.toLocaleString()} 个 episode</span><span>{visibleFrames === undefined ? "正在统计帧数" : `${visibleFrames.toLocaleString()} 帧`}</span><span>{dataset.cameras.length} 路相机</span><span>{dataset.fps} FPS</span></div>}
     {!STATIC_SITE && <details className="rawReviewDetails realIdentity"><summary>目录来源与质量状态</summary><dl><dt>Dataset ID</dt><dd>{dataset.id}</dd><dt>Format / schema</dt><dd>{dataset.format} · {mode === "simulation" ? "roboexam.simulation-datasets.v1" : "roboexam.real-datasets.v1"}</dd><dt>可读性</dt><dd>{dataset.availability === "available" ? "Available" : "Unavailable"}</dd><dt>QC</dt><dd>未提供独立审核状态{dataset.warnings.length ? ` · ${dataset.warnings.length} 条目录提示` : ""}</dd></dl></details>}
     {!!dataset.warnings.length && <ul className="rawReviewWarnings">{dataset.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
@@ -279,10 +288,10 @@ function DatasetWorkspace({ dataset, revision, apiPrefix, mode, simulation, auto
     {!data ? <p className="reviewLoading">{say("Loading…", "正在读取数据集…")}</p> : noPublicSample && simulation
       ? <NoPublicSample task={simulation.task} split={simulation.split} trainingOnline={simulation.trainingOnline} onOpenDesign={simulation.onOpenDesign} onShowTraining={simulation.onShowTraining}/>
       : !episode ? <p className="reviewLoading">{noPublicSample ? "No sample episode from this dataset is online." : say("No matching episode.", "没有匹配的样本。")}</p> : <>
-      <div className="reviewEpisodeControls"><label>{say("Episode", "选择样本")} <small>{index + 1} / {episodes.length}</small><select value={episode.id} onChange={event => setSelectedId(event.target.value)}>{episodes.map(row => <option key={row.id} value={row.id}>{row.name} · {row.instruction}</option>)}</select></label>
+      <div className="reviewEpisodeControls"><label>{say("Episode", "选择样本")} <small>{index + 1} / {episodes.length}</small><select value={episode.id} onChange={event => setSelectedId(event.target.value)}>{episodes.map(row => <option key={row.id} value={row.id}>{STATIC_SITE ? episodeLabel(row) : `${row.name} · ${row.instruction}`}</option>)}</select></label>
         <div><button type="button" disabled={index <= 0} aria-label={say("Previous episode", `上一条 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 样本`)} onClick={() => setSelectedId(episodes[index - 1].id)}><ChevronLeft size={18}/></button><button type="button" disabled={index >= episodes.length - 1} aria-label={say("Next episode", `下一条 ${mode === "simulation" ? "Simulation" : "Real & Ego"} 样本`)} onClick={() => setSelectedId(episodes[index + 1].id)}><ChevronRight size={18}/></button></div>
       </div>
-      <Episode key={`${dataset.id}:${episode.id}:${data.version}`} id={episode.id} dataset={dataset} apiPrefix={apiPrefix} autoPlay={autoPlay}/>
+      <Episode key={`${dataset.id}:${episode.id}:${data.version}`} id={episode.id} dataset={dataset} apiPrefix={apiPrefix} label={label} autoPlay={autoPlay}/>
     </>}
   </section>;
 }
@@ -337,8 +346,9 @@ function DatasetBrowser({ embedded = false, mode }: {
     `${task.name} ${task.id}`.toLowerCase().includes(taskQuery.trim().toLowerCase()) && (!taskTag || taskTagsFor(task.id).includes(taskTag)));
   const activeTask = simulationTasks.find(task => task.id === selectedTaskId) ?? simulationTasks[0];
   const activeSplit = activeTask?.splits.find(split => split.id === splitId) ?? activeTask?.splits[0];
+  const listLabel = (row: RealDatasetSummary) => STATIC_SITE ? realDatasetLabel(row) : null;
   const datasets = allDatasets.filter(row => (kind === "all" || row.kind === kind) &&
-      `${row.name} ${row.robotType}`.toLowerCase().includes(query.trim().toLowerCase()));
+      `${row.name} ${row.robotType} ${listLabel(row)?.sidebar ?? ""} ${listLabel(row)?.platform ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()));
   const dataset = mode === "simulation"
     ? allDatasets.find(row => row.id === activeSplit?.datasetId)
     : datasets.find(row => row.id === selectedId) ?? (datasetHint ? datasets.find(row => row.name.includes(datasetHint)) : undefined) ?? datasets[0];
@@ -388,7 +398,7 @@ function DatasetBrowser({ embedded = false, mode }: {
         {activeTask && <nav className="simulationSplitRail" aria-label={`${activeTask.name} data groups`}>{simulationSplits.map(definition => {
           const split = activeTask.splits.find(candidate => candidate.id === definition.id);
           const samples = onlineCounts?.[definition.id];
-          return <button type="button" key={definition.id} disabled={!split} aria-pressed={activeSplit?.id === definition.id} onClick={() => { setSplitId(definition.id); setAutoPlay(false); }}><span><strong>{definition.label}</strong>{!STATIC_SITE ? <small>{definition.detail}</small> : samples !== undefined && <small className={samples ? "" : "simSplitNoSample"}>{samples ? `${samples} online ${samples === 1 ? "sample" : "samples"}` : "No public sample"}</small>}</span><b>{split?.episodeCount ?? "—"}</b></button>;
+          return <button type="button" key={definition.id} disabled={!split} aria-pressed={activeSplit?.id === definition.id} onClick={() => { setSplitId(definition.id); setAutoPlay(false); }}><span><strong>{definition.label}</strong>{!STATIC_SITE ? <small>{definition.detail}</small> : samples !== undefined && <small className={samples ? "" : "simSplitNoSample"}>{samples ? `${samples} ${samples === 1 ? "preview" : "previews"} / ${split?.episodeCount ?? samples} episodes` : "No public preview"}</small>}</span><b>{split?.episodeCount ?? "—"}</b></button>;
         })}</nav>}
         {dataset && activeTask && activeSplit ? dataset.availability === "available"
           ? <DatasetWorkspace key={`${dataset.id}:${activeTask.id}:${activeSplit.id}`} dataset={dataset} revision={revision} apiPrefix={apiPrefix} mode={mode} autoPlay={autoPlay}
@@ -398,7 +408,7 @@ function DatasetBrowser({ embedded = false, mode }: {
           : <p className="reviewLoading">{catalog ? say("Preparing the task groups…", "正在建立任务分组…") : say("Loading the catalog…", "正在读取目录…")}</p>}
       </div>
     </div> : <div className="realDatasetWorkspace">
-      <nav className="realDatasetList" aria-label={say("Real-robot datasets", "Real & Ego 数据集")}>{datasets.map(row => <button type="button" key={row.id} aria-pressed={dataset?.id === row.id} onClick={() => { setSelectedId(row.id); setAutoPlay(false); }}><strong>{row.name}</strong><span>{row.kind === "ego" ? "Ego" : "Real robot"} · {row.episodeCount.toLocaleString()} {say("episodes", "个样本")}</span>{!STATIC_SITE && <small>{row.format} · {row.cameras.length} 路相机{row.availability === "unavailable" ? " · 暂不可读" : ""}</small>}</button>)}</nav>
+      <nav className="realDatasetList" aria-label={say("Real-robot datasets", "Real & Ego 数据集")}>{datasets.map(row => { const named = listLabel(row); return <button type="button" key={row.id} aria-pressed={dataset?.id === row.id} onClick={() => { setSelectedId(row.id); setAutoPlay(false); }}><strong>{named ? named.sidebar : row.name}</strong><span>{named ? named.platform : row.kind === "ego" ? "Ego" : "Real robot"} · {row.episodeCount.toLocaleString()} {say("episodes", "个样本")}</span>{!STATIC_SITE && <small>{row.format} · {row.cameras.length} 路相机{row.availability === "unavailable" ? " · 暂不可读" : ""}</small>}</button>; })}</nav>
       {dataset ? dataset.availability === "available" ? <DatasetWorkspace key={dataset.id} dataset={dataset} revision={revision} apiPrefix={apiPrefix} mode={mode} autoPlay={autoPlay}/> : <p className="reviewLoading">{say("This dataset is temporarily unavailable. Refresh to try again.", "此数据集暂时不可读，请稍后刷新。")}{dataset.warnings.join(" ")}</p> : <p className="reviewLoading">{catalog ? say("No matching dataset.", "没有匹配的数据集。") : say("Loading the catalog…", "正在读取目录…")}</p>}
     </div>}
     {mode === "simulation" && design && activeTask?.id === design.taskId && <TaskDesignDrawer key={`${design.taskId}:${design.focus ?? ""}`} task={activeTask}

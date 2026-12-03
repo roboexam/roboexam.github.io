@@ -2,7 +2,13 @@
 // Snapshot a running dashboard for the GitHub Pages build.
 //
 //   node --experimental-strip-types scripts/export-static-site.mjs --base http://127.0.0.1:3297 \
-//     --data <dashboard>/app/data/generated --out <dir> [--plan]
+//     --data <dashboard>/app/data/generated --out <dir> [--plan] [--only simulation]
+//     [--dataset-episodes 1] [--evaluation-episodes 1]
+//
+// --dataset-episodes is the sample per real dataset and per simulation Training group,
+// --evaluation-episodes the sample per simulation evaluation group (ID, three OODs, failure
+// recovery). --only simulation exports just the simulation datasets, for an incremental snapshot
+// merged into the published one with scripts/merge-static-snapshot.mjs.
 //
 // Writes <out>/static-api/<endpoint>/<key>.json (the answer to every data request the static pages
 // make, named by app/static-site.ts) and <out>/media-plan.json (the curated clip sample). --plan stops
@@ -23,6 +29,9 @@ const base = args.base ?? "http://127.0.0.1:3297";
 const dataDir = path.resolve(args.data ?? "app/data/generated");
 const out = path.resolve(args.out ?? "static-export");
 const json = async (file) => JSON.parse(await readFile(path.join(dataDir, file), "utf8"));
+const only = args.only ?? null;
+if (only !== null && only !== "simulation") throw new Error(`--only supports "simulation", not ${only}`);
+const full = only === null;
 
 const written = new Map(); // key → canonical request, to catch collisions
 let failures = 0;
@@ -77,17 +86,19 @@ function clip(group, url, file, { transcode = true } = {}) {
 const safe = (value) => String(value).replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
 
 // ------------------------------------------------------------------ data endpoints
+const policyCohorts = new Map(); // `${model}:${task}:${setting}` → samples
+let t1 = null;
+if (full) {
 console.log("· T2 current results");
 await snapshot("/api/acwm600-results");
 
 console.log("· T1 VQA details");
-const t1 = await json("t1-unibench-results.json");
+t1 = await json("t1-unibench-results.json");
 await inBatches(t1.episodes, 16, (episode) => snapshot(`/api/t1-unibench-vqa/${encodeURIComponent(episode.id)}`, undefined, { optional: true }));
 
 console.log("· T3 policy-baseline cohorts");
 const policyFiles = ["g05", "hyvla", "xvla", "pi05", "opendm"];
 const settingKey = { id: "id", visual: "visual", semantic: "semantic", behavioral: "behavior", recovery: "recovery" };
-const policyCohorts = new Map(); // `${model}:${task}:${setting}` → samples
 for (const name of policyFiles) {
   const bundle = await json(`policy-baselines-${name}.json`);
   for (const [model, settings] of Object.entries(bundle.models)) {
@@ -102,8 +113,11 @@ for (const name of policyFiles) {
   }
 }
 
+}
+
 // Datasets: the catalog, plus a few sample episodes per group with their clips and action traces.
 const datasetSample = Number(args["dataset-episodes"] ?? 1);
+const evaluationSample = Number(args["evaluation-episodes"] ?? 1);
 async function datasetEpisodes(prefix, query, group, label, count = datasetSample) {
   const entries = await request(`/api/${prefix}${query}`).then((response) => response.ok ? response.json() : null);
   if (!entries) { failures += 1; console.error(`! ${prefix}${query}`); return; }
@@ -121,26 +135,33 @@ async function datasetEpisodes(prefix, query, group, label, count = datasetSampl
   await snapshot(`/api/${prefix}${query}`, () => ({ ...entries, episodes: kept }));
 }
 
+if (full) {
 console.log("· Datasets: Real robot");
 // RoboExam has no egocentric data: ego recordings mounted on the review server stay out of the public snapshot.
 const real = await snapshot("/api/real-datasets", (body) => ({ ...body, datasets: body.datasets.filter((row) => row.kind !== "ego") }));
 for (const dataset of real?.datasets ?? []) {
   if (dataset.availability === "available") await datasetEpisodes("real-datasets", `?dataset=${encodeURIComponent(dataset.id)}`, "datasets-real", dataset.id);
 }
+}
 
 console.log("· Datasets: Simulation");
-const simulation = await snapshot("/api/simulation-datasets");
-for (const task of simulation?.simulationTasks ?? []) {
-  // every group answers (with its count), but only the Training group carries sample episodes
+// an incremental export leaves the published catalog and Training samples as they are
+const simulation = full ? await snapshot("/api/simulation-datasets")
+  : await request("/api/simulation-datasets").then((response) => response.ok ? response.json() : null);
+if (!simulation) throw new Error("the simulation catalog did not answer");
+for (const task of simulation.simulationTasks ?? []) {
+  // every group answers with its count and a preview sample: Training and each evaluation condition
   for (const split of task.splits) {
+    if (!full && split.id === "training") continue;
     const dataset = simulation.datasets.find((row) => row.id === split.datasetId);
     if (dataset?.availability !== "available") continue;
     await datasetEpisodes("simulation-datasets", `?dataset=${encodeURIComponent(dataset.id)}&task=${encodeURIComponent(task.id)}`,
-      "datasets-simulation", `${task.id}-${split.id}`, split.id === "training" ? datasetSample : 0);
+      "datasets-simulation", `${task.id}-${split.id}`, split.id === "training" ? datasetSample : evaluationSample);
   }
 }
 
 // ------------------------------------------------------------------ evaluation clips
+if (full) {
 // Home page: every hero and demo clip (already web-sized).
 for (const file of new Set(JSON.stringify([await json("home-demos.json"), await json("hero-wall.json")]).match(/"file":"[^"]+"/g)?.map((entry) => entry.slice(8, -1)))) {
   clip("home", `/api/home-demo-media/${file}`, `home-demos/${file}`, { transcode: false });
@@ -172,6 +193,7 @@ const wam = await json("vla-wam-samples.json");
 for (const [model, result] of Object.entries(wam.models)) {
   const sample = result.samples[0];
   clip("t3", sample?.media?.url, `t3/${safe(model)}-${path.basename(sample?.media?.url ?? "")}`);
+}
 }
 
 // ------------------------------------------------------------------ sizes and download
