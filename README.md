@@ -10,7 +10,7 @@ results. There is no standalone public leaderboards route.
 
 The GitHub Pages root remains the workshop-facing site from the local `main`
 checkout. The latest public dashboard is the immutable commit
-`02136ef002215e036f13c28da1e17082fae45be5` on the `archive/public-paper-sync`
+`18ec01bdae64bd1d8d9022cd84cbf69a439ed28b` on the `archive/public-paper-sync`
 branch: the `087d029` dashboard (kept on the `archive/public-latest-087d029`
 backup branch) with its results synced to the submitted RoboExam manuscript by
 `scripts/export-paper-results.py`, with an Overview that follows the paper's
