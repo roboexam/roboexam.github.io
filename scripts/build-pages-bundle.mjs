@@ -20,8 +20,8 @@ if (process.env.GITHUB_PAGES !== "true") {
   process.exit(0);
 }
 
-const publicCommit = process.env.PUBLIC_SITE_COMMIT ?? "18ec01bdae64bd1d8d9022cd84cbf69a439ed28b";
-const snapshotTag = process.env.STATIC_SNAPSHOT_TAG ?? "static-snapshot-0f093a7";
+const publicCommit = process.env.PUBLIC_SITE_COMMIT ?? "d9ffbcf77339b8f4de9dea0ec77361ddee00781f";
+const snapshotTag = process.env.STATIC_SNAPSHOT_TAG ?? "static-snapshot-0f093a7-eval120";
 const hiddenPath = process.env.HIDDEN_PUBLIC_PATH ?? "__public_latest_087d029";
 const publicDir = await mkdtemp(path.join(os.tmpdir(), "roboexam-public-pages-"));
 

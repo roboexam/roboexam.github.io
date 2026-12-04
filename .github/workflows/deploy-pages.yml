@@ -17,8 +17,8 @@ concurrency:
 # Data snapshots and curated clips are kept out of Git: they are one release asset, pinned here by tag
 # and SHA-256 (made with scripts/export-static-site.mjs and scripts/build-static-media.sh).
 env:
-  STATIC_SNAPSHOT_TAG: static-snapshot-0f093a7
-  STATIC_SNAPSHOT_SHA256: df62dbcdfe14ac18086d13e6bb7e6603a99901d3b92f26aad00f591395dd470d
+  STATIC_SNAPSHOT_TAG: static-snapshot-0f093a7-eval120
+  STATIC_SNAPSHOT_SHA256: 212ac50f008d05cf0dda6d46bc069b930f6f515ac83c1fce62d23c8e0835af15
 
 jobs:
   build:

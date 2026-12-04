@@ -10,7 +10,7 @@ results. There is no standalone public leaderboards route.
 
 The GitHub Pages root remains the workshop-facing site from the local `main`
 checkout. The latest public dashboard is the immutable commit
-`18ec01bdae64bd1d8d9022cd84cbf69a439ed28b` on the `archive/public-paper-sync`
+`d9ffbcf77339b8f4de9dea0ec77361ddee00781f` on the `archive/public-paper-sync`
 branch: the `087d029` dashboard (kept on the `archive/public-latest-087d029`
 backup branch) with its results synced to the submitted RoboExam manuscript by
 `scripts/export-paper-results.py`, with an Overview that follows the paper's
@@ -24,7 +24,7 @@ the root page:
 <https://roboexam.github.io/__public_latest_087d029/>
 
 The hidden build is packaged by `scripts/package-hidden-public-site.mjs` and
-uses the pinned `static-snapshot-0f093a7` release asset. Its resource and data
+uses the pinned `static-snapshot-0f093a7-eval120` release asset (the 0f093a7 snapshot plus one preview for each of the 120 simulation evaluation groups). Its resource and data
 URLs are prefixed during packaging, so the two site versions do not share
 runtime assets or navigation state.
 
